@@ -8,6 +8,10 @@ A personal finance app for Android: **save first, spend after.** When the salary
 
 Expo (SDK 58) · React Native · TypeScript (strict) · Expo Router. Android only, local-first.
 
+## Architecture
+
+Three layers: `src/features/` (screens), `src/data/` (SQLite) and `src/domain/` (pure money rules, enforced by ESLint). See [docs/architecture.md](docs/architecture.md).
+
 ## Getting started
 
 Requirements: Node.js 22+ and the [Expo Go](https://expo.dev/go) app on an Android phone (or an Android emulator).

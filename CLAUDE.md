@@ -7,3 +7,4 @@
 - Work one issue at a time: explore → plan → implement → verify (`npm run lint`, `npm run typecheck`) → PR with `Closes #N`.
 - Update repo docs (README, `docs/`) in the same PR that changes what they describe.
 - Money is always stored as integer cents.
+- Three layers (see `docs/architecture.md`): money logic only in `src/domain/` as pure functions; `src/data/` reads/writes SQLite; `src/features/` holds screens and never calculates money.
