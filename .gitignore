@@ -36,8 +36,14 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
+
 
 # generated native folders
 /ios
 /android
+
+# tests
+coverage/
+
+# Claude Code (personal settings)
+.claude/settings.local.json
