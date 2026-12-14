@@ -1,0 +1,241 @@
+/**
+ * @jest-environment node
+ */
+import type { Db } from './db';
+import { getCycleBySalary, insertCycle, listCycles, updateCycle } from './cycles';
+import { insertFixedExpense, listFixedExpenses, updateFixedExpense } from './fixedExpenses';
+import {
+  deleteMovement,
+  getMovement,
+  insertMovement,
+  listMovements,
+  updateMovement,
+} from './movements';
+import { insertPlanVersion, listPlanVersions } from './planVersions';
+import { closePocket, getFixedPocket, insertPocket, listPockets, renamePocket } from './pockets';
+import { getSettings, updateSettings } from './settings';
+import { createMigratedDb } from './testing/nodeDb';
+
+// Base example of docs/business-rules.md: salary 2 000 €, savings 20 %, fixed costs 900 €.
+const NOW = '2026-12-14T10:00:00.000Z';
+
+let db: Db;
+beforeEach(async () => {
+  db = await createMigratedDb();
+});
+
+describe('movements', () => {
+  it('stores an expense and reads it back, with optional links as null', async () => {
+    const saved = await insertMovement(db, {
+      date: '2026-12-06',
+      kind: 'expense',
+      amountCents: 3000,
+      category: 'eating_out',
+    });
+
+    expect(saved).toEqual({
+      id: expect.any(Number),
+      date: '2026-12-06',
+      kind: 'expense',
+      amountCents: 3000,
+      fromPocketId: null,
+      toPocketId: null,
+      category: 'eating_out',
+      note: null,
+      fixedExpenseId: null,
+      cycleId: null,
+    });
+    expect(await getMovement(db, saved.id)).toEqual(saved);
+  });
+
+  it('stores a transfer from the free balance to a savings pocket (R11)', async () => {
+    const livretA = await insertPocket(db, { name: 'Livret A', type: 'savings', createdAt: NOW });
+
+    const saved = await insertMovement(db, {
+      date: '2026-12-06',
+      kind: 'transfer',
+      amountCents: 25000,
+      toPocketId: livretA.id,
+    });
+
+    expect(saved).toMatchObject({ fromPocketId: null, toPocketId: livretA.id, category: null });
+  });
+
+  it('updates and deletes a movement', async () => {
+    const saved = await insertMovement(db, {
+      date: '2026-11-10',
+      kind: 'expense',
+      amountCents: 5000,
+      category: 'groceries',
+    });
+
+    await updateMovement(db, saved.id, { ...saved, amountCents: 1500, note: 'Fixed typo' });
+    expect(await getMovement(db, saved.id)).toMatchObject({
+      amountCents: 1500,
+      note: 'Fixed typo',
+    });
+
+    await deleteMovement(db, saved.id);
+    expect(await getMovement(db, saved.id)).toBeNull();
+  });
+
+  it('lists movements by date, optionally within a range', async () => {
+    for (const date of ['2026-12-10', '2026-11-30', '2026-12-05']) {
+      await insertMovement(db, { date, kind: 'other_income', amountCents: 100 });
+    }
+
+    const all = await listMovements(db);
+    expect(all.map((m) => m.date)).toEqual(['2026-11-30', '2026-12-05', '2026-12-10']);
+
+    // D1: balances only count movements on or after the start date.
+    const fromStart = await listMovements(db, { from: '2026-12-04' });
+    expect(fromStart.map((m) => m.date)).toEqual(['2026-12-05', '2026-12-10']);
+
+    const before = await listMovements(db, { to: '2026-12-05' });
+    expect(before.map((m) => m.date)).toEqual(['2026-11-30', '2026-12-05']);
+  });
+});
+
+describe('pockets', () => {
+  it('has the "Fixed costs" pocket from the start (R10)', async () => {
+    expect(await getFixedPocket(db)).toMatchObject({ name: 'Fixed costs', type: 'fixed' });
+  });
+
+  it('creates, renames and closes a pocket', async () => {
+    const gift = await insertPocket(db, { name: 'Birthday', type: 'budget', createdAt: NOW });
+    expect(gift).toMatchObject({
+      name: 'Birthday',
+      type: 'budget',
+      closedAt: null,
+      createdAt: NOW,
+    });
+
+    await renamePocket(db, gift.id, 'Birthday gift');
+    await closePocket(db, gift.id, '2026-12-20T18:00:00.000Z');
+
+    const pockets = await listPockets(db);
+    expect(pockets.map((p) => p.name)).toEqual(['Fixed costs', 'Birthday gift']);
+    expect(pockets[1].closedAt).toBe('2026-12-20T18:00:00.000Z');
+  });
+});
+
+describe('fixed expenses', () => {
+  it('creates, edits and cancels a fixed expense, keeping it for history', async () => {
+    const rent = await insertFixedExpense(db, {
+      name: 'Rent',
+      amountCents: 70000,
+      frequency: 'monthly',
+      nextDate: '2026-12-05',
+      category: 'housing',
+      active: true,
+    });
+    expect(rent).toMatchObject({ name: 'Rent', amountCents: 70000, active: true });
+
+    await updateFixedExpense(db, rent.id, { ...rent, nextDate: '2027-01-05', active: false });
+
+    expect(await listFixedExpenses(db)).toEqual([
+      { ...rent, nextDate: '2027-01-05', active: false },
+    ]);
+  });
+});
+
+describe('cycles', () => {
+  async function openCycle() {
+    const salary = await insertMovement(db, {
+      date: '2026-11-25',
+      kind: 'salary',
+      amountCents: 200000,
+    });
+    const cycle = await insertCycle(db, {
+      salaryMovementId: salary.id,
+      startDate: '2026-11-25',
+      savingsPercent: 20,
+      goalCents: 40000,
+      fixedReservedCents: 90000,
+      savingsDone: false,
+    });
+    return { salary, cycle };
+  }
+
+  it('stores the snapshot of the day the salary arrives', async () => {
+    const { salary, cycle } = await openCycle();
+
+    expect(await getCycleBySalary(db, salary.id)).toEqual(cycle);
+    expect(cycle).toMatchObject({
+      goalCents: 40000,
+      fixedReservedCents: 90000,
+      savingsDone: false,
+    });
+  });
+
+  it('updates the goal (D2) and "Done for this cycle" (R11)', async () => {
+    const { cycle } = await openCycle();
+
+    await updateCycle(db, cycle.id, {
+      goalCents: 50000,
+      fixedReservedCents: 90000,
+      savingsDone: true,
+    });
+
+    expect(await listCycles(db)).toEqual([{ ...cycle, goalCents: 50000, savingsDone: true }]);
+  });
+
+  it('allows only one cycle per salary', async () => {
+    const { salary } = await openCycle();
+
+    await expect(
+      insertCycle(db, {
+        salaryMovementId: salary.id,
+        startDate: '2026-11-25',
+        savingsPercent: 20,
+        goalCents: 40000,
+        fixedReservedCents: 90000,
+        savingsDone: false,
+      }),
+    ).rejects.toThrow(/UNIQUE/);
+  });
+
+  it('D2: deleting the salary deletes its cycle and the movements the cycle created', async () => {
+    const { salary, cycle } = await openCycle();
+    const fixed = await getFixedPocket(db);
+    // R4: reserving the fixed costs when the salary arrives.
+    await insertMovement(db, {
+      date: '2026-11-25',
+      kind: 'transfer',
+      amountCents: 90000,
+      toPocketId: fixed.id,
+      cycleId: cycle.id,
+    });
+    const coffee = await insertMovement(db, {
+      date: '2026-11-26',
+      kind: 'expense',
+      amountCents: 300,
+      category: 'eating_out',
+    });
+
+    await deleteMovement(db, salary.id);
+
+    expect(await listCycles(db)).toEqual([]);
+    expect(await listMovements(db)).toEqual([coffee]);
+  });
+});
+
+describe('plan versions', () => {
+  it('keeps every version of the savings percent (R19)', async () => {
+    await insertPlanVersion(db, { savingsPercent: 20, createdAt: '2026-12-04T09:00:00.000Z' });
+    await insertPlanVersion(db, { savingsPercent: 25, createdAt: '2026-12-10T09:00:00.000Z' });
+
+    const versions = await listPlanVersions(db);
+    expect(versions.map((v) => v.savingsPercent)).toEqual([20, 25]);
+  });
+});
+
+describe('settings', () => {
+  it('starts empty and saves the start date and the app lock', async () => {
+    expect(await getSettings(db)).toEqual({ startDate: null, appLock: false });
+
+    await updateSettings(db, { startDate: '2026-12-04', appLock: true });
+
+    expect(await getSettings(db)).toEqual({ startDate: '2026-12-04', appLock: true });
+  });
+});
