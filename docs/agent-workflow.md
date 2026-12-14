@@ -1,0 +1,65 @@
+# Agent workflow
+
+How this project uses AI agents, and the **roadmap**: each issue introduces at most one new agent pattern, used for a real need and explained to the developer. The project is also a learning ground for professional agentic workflows, so the _why_ of each pattern matters as much as the result.
+
+## Before and after each issue
+
+1. **Before starting:** find the issue's row in the [roadmap](#roadmap). Tell the developer which pattern it introduces, why this issue needs it, and when it would be the wrong tool. Check the current Claude Code docs before building the piece; the features change often.
+2. **While working:** use the pattern as planned. If the work shows it does not fit, say so and fall back to a single agent: the roadmap serves the work, not the other way round.
+3. **After the PR:**
+   - Add a line to the [lessons log](#lessons-log) with what was used, its cost and whether it earned it.
+   - Tick the roadmap row.
+   - When something has been done by hand 2–3 times, propose turning it into a hook, skill or agent, and later moving it to the developer's `claude-starter-pack`.
+
+## Principles
+
+- **Single agent by default.** An extra agent costs 3–10× the tokens. It earns its place only by bringing one of three things:
+  - **context isolation**: reading a lot to conclude a little;
+  - **independence**: a fresh view without the author's bias, as with a **verifier**;
+  - **parallelism**: independent tasks running at once.
+- **Split by context, not by role.** "Planner, coder, tester, reviewer" agents spend more on hand-offs than on work. Give an agent a separate piece only when that piece needs different context. Keep sequential or tightly coupled work together.
+- **A verifier is told to be exhaustive.** Verifiers tend to declare victory early. Their instructions name the full check to run (e.g. the whole test suite) and what to report.
+- **Least privilege.** Every agent gets only the tools it needs. Reviewers and researchers are read-only.
+- **Measure.** Record the cost (tokens, time) and the outcome of each pattern. An empty review is a data point, not proof: tests remain the strong evidence.
+- **The human decides.** Agents prepare work; the developer approves plans, reviews PRs and merges.
+
+## Building blocks
+
+| Piece            | What it is                                                                        | Lives in                   |
+| ---------------- | --------------------------------------------------------------------------------- | -------------------------- |
+| One-off subagent | A fresh agent for one task; returns only its conclusion                           | Launched from the session  |
+| Custom subagent  | A reusable agent: its own instructions, tools and model                           | `.claude/agents/<name>.md` |
+| Skill            | Packaged instructions, invoked as `/name`; some run an agent                      | `.claude/skills/`          |
+| Worktree         | An isolated copy of the repo on its own branch, so parallel agents do not collide | `git worktree`             |
+| Hook             | A command the harness runs automatically on an event (e.g. before a tool call)    | `.claude/settings.json`    |
+| Headless agent   | Claude running in CI without a human at the keyboard                              | `.github/workflows/`       |
+
+## Roadmap
+
+| Status | Issue                       | Pattern introduced                                                 | Why here                                                                                                                                                                                 |
+| ------ | --------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅     | #5 SQLite                   | **One-off research subagent**, plus **`/code-review` as verifier** | Long docs (Expo, Anthropic) read outside the main context. First independent review of a PR.                                                                                             |
+| ⬜     | #6 Balances and golden rule | **First custom subagent: `rule-test-writer`** (generator-verifier) | Domain tests written from `docs/business-rules.md` alone, without seeing the implementation. Tests then follow the rule, not the code. This also enforces test-first (Constitution III). |
+| ⬜     | #6                          | **`/code-review` at `high`** on `domain/`                          | Money logic deserves the deeper review. Compare its findings and cost with the `medium` run on #5.                                                                                       |
+| ⬜     | #7 and #8 (domain)          | **Parallel agents in worktrees**, each with `rule-test-writer`     | Two independent modules, so this is genuine parallelism. Practises orchestration: split, launch, merge, resolve.                                                                         |
+| ⬜     | F1 Movements                | **Spec Kit + agents**: research subagent during `/speckit-plan`    | The first spec-driven feature. Agents feed the plan; the developer approves it before any code.                                                                                          |
+| ⬜     | F1–F3                       | **Custom reviewer: `constitution-reviewer`** (read-only)           | A verifier that checks this repo's own principles: cents, pure `domain/`, every example is a test, no money math in screens.                                                             |
+| ⬜     | When a check repeats        | **Hooks** (e.g. run lint or tests at the end of a session)         | Automate only what has been done by hand 2–3 times.                                                                                                                                      |
+| ⬜     | F5 Home and later screens   | **UI verifier**: an agent that runs the app and checks the screen  | The verifier pattern applied to UI instead of code.                                                                                                                                      |
+| ⬜     | Release v1.0.0              | **Headless agent in CI** reviewing PRs                             | Agents as part of the team's pipeline, not just the local session.                                                                                                                       |
+| ⬜     | End of each phase           | **Retrospective**: lessons log, then `claude-starter-pack`         | Turns what worked into reusable, portable tooling.                                                                                                                                       |
+
+## Lessons log
+
+Newest first. One line per issue: pattern, cost, verdict.
+
+- **#5:**
+  - The research subagent read about 60k tokens of docs and returned a one-page summary. It was worth it: it found the testing approach (`node:sqlite`) that shaped the design.
+  - `/code-review medium` used about 85k tokens and reported no findings. Cheap reassurance, not proof; the 42 tests carry the evidence.
+  - Gap: the repositories were written before their tests. #6 fixes this with `rule-test-writer`.
+
+## Sources
+
+- Anthropic, [Building multi-agent systems: when and how to use them](https://claude.com/resources/articles/building-multi-agent-systems-when-and-how-to-use-them)
+- Anthropic, [How and when to use subagents in Claude Code](https://claude.com/blog/how-and-when-to-use-subagents-in-claude-code)
+- [Claude Code docs: subagents](https://code.claude.com/docs/en/subagents)
