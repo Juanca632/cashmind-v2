@@ -3,8 +3,9 @@
 ## Claude Code
 
 - Talk to the developer in Spanish. Everything written to the repo is in English: code, comments, commits, PRs, issues and docs.
-- Source of truth for the plan and the business rules (R1–R28): the "MVP Plan" page in Notion. Each GitHub issue lists the rules it covers.
+- Principles: `.specify/memory/constitution.md`. Money rules R1–R28 with their examples: `docs/business-rules.md` (source of truth; rule changes go through a PR). The plan, phases and decision log live in Notion.
 - Work one issue at a time: explore → plan → implement → verify (`npm run lint`, `npm run typecheck`, `npm test`) → PR with `Closes #N`.
+- New features (F1–F12) go through Spec Kit: `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`.
 - Update repo docs (README, `docs/`) in the same PR that changes what they describe.
 - Money is always stored as integer cents.
 - Three layers (see `docs/architecture.md`): money logic only in `src/domain/` as pure functions; `src/data/` reads/writes SQLite; `src/features/` holds screens and never calculates money.

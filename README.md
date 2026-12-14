@@ -14,6 +14,8 @@ Expo (SDK 58) · React Native · TypeScript (strict) · Expo Router. Android onl
 
 Three layers: `src/features/` (screens), `src/data/` (SQLite) and `src/domain/` (pure money rules, enforced by ESLint). See [docs/architecture.md](docs/architecture.md).
 
+The money rules (R1–R28, with examples) are in [docs/business-rules.md](docs/business-rules.md), and the project principles in the [constitution](.specify/memory/constitution.md). Features are built with [Spec Kit](https://github.com/github/spec-kit): spec → plan → tasks → code.
+
 ## Getting started
 
 Requirements: Node.js 22+ and the [Expo Go](https://expo.dev/go) app on an Android phone (or an Android emulator).
