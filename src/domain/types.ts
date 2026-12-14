@@ -1,0 +1,107 @@
+/**
+ * Shared vocabulary of the app: the entities and their allowed values.
+ * Types only, no logic. `data/` stores these; `domain/` computes with them.
+ * Amounts are always integer cents (Constitution I).
+ */
+
+/** Dates are `YYYY-MM-DD`; timestamps are ISO 8601 strings. Both sort as text. */
+export type IsoDate = string;
+export type IsoDateTime = string;
+
+/** R12, R18: `transfer` moves money between free balance and pockets; `opening` is a starting balance. */
+export const MOVEMENT_KINDS = [
+  'expense',
+  'salary',
+  'other_income',
+  'refund',
+  'transfer',
+  'opening',
+] as const;
+export type MovementKind = (typeof MOVEMENT_KINDS)[number];
+
+/** R10 */
+export const POCKET_TYPES = ['fixed', 'savings', 'budget'] as const;
+export type PocketType = (typeof POCKET_TYPES)[number];
+
+/** R22: fixed list, for expenses (and refunds) only. */
+export const CATEGORIES = [
+  'housing',
+  'groceries',
+  'transport',
+  'eating_out',
+  'leisure',
+  'health',
+  'subscriptions',
+  'other',
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/** R17 */
+export const FREQUENCIES = ['monthly', 'every_4_weeks'] as const;
+export type Frequency = (typeof FREQUENCIES)[number];
+
+/** Money goes from one place to another. `null` = free balance. */
+export interface Movement {
+  id: number;
+  date: IsoDate;
+  kind: MovementKind;
+  /** Always positive: the direction is given by `fromPocketId` / `toPocketId`. */
+  amountCents: number;
+  fromPocketId: number | null;
+  toPocketId: number | null;
+  /** Required for `expense` and `refund`, `null` otherwise (R22). */
+  category: Category | null;
+  note: string | null;
+  /** Set when this is the automatic payment of a fixed expense. */
+  fixedExpenseId: number | null;
+  /** Set when a cycle created this movement (D2). */
+  cycleId: number | null;
+}
+
+/** Balances are never stored: they are computed from movements. */
+export interface Pocket {
+  id: number;
+  name: string;
+  type: PocketType;
+  /** `null` = open. */
+  closedAt: IsoDateTime | null;
+  createdAt: IsoDateTime;
+}
+
+export interface FixedExpense {
+  id: number;
+  name: string;
+  amountCents: number;
+  frequency: Frequency;
+  nextDate: IsoDate;
+  category: Category;
+  /** `false` = cancelled, kept for history. */
+  active: boolean;
+}
+
+/** A snapshot taken the day the salary arrives, so plan changes never rewrite the past (R19). */
+export interface Cycle {
+  id: number;
+  salaryMovementId: number;
+  startDate: IsoDate;
+  /** Integer 0–100. */
+  savingsPercent: number;
+  goalCents: number;
+  fixedReservedCents: number;
+  /** "Done for this cycle" (R11). */
+  savingsDone: boolean;
+}
+
+export interface PlanVersion {
+  id: number;
+  /** Integer 0–100. */
+  savingsPercent: number;
+  createdAt: IsoDateTime;
+}
+
+export interface Settings {
+  /** R18. `null` until the first run is completed. */
+  startDate: IsoDate | null;
+  /** R25 */
+  appLock: boolean;
+}

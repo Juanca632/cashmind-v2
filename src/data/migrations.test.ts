@@ -1,0 +1,139 @@
+/**
+ * @jest-environment node
+ */
+import { CATEGORIES } from '@/domain/types';
+
+import type { Db } from './db';
+import { MIGRATIONS, migrate } from './migrations';
+import { createMigratedDb, createNodeDb } from './testing/nodeDb';
+
+const TABLES = ['cycles', 'fixed_expenses', 'movements', 'plan_versions', 'pockets', 'settings'];
+
+async function userVersion(db: Db): Promise<number> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  return row?.user_version ?? 0;
+}
+
+/** Inserts a movement with valid defaults; `overrides` replaces columns. */
+function insertMovementRow(db: Db, overrides: Record<string, string | number | null> = {}) {
+  const row = {
+    date: '2026-12-05',
+    kind: 'expense',
+    amount_cents: 3000,
+    category: 'eating_out',
+    ...overrides,
+  };
+  const columns = Object.keys(row);
+  return db.runAsync(
+    `INSERT INTO movements (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
+    ...Object.values(row),
+  );
+}
+
+describe('migrate', () => {
+  it('creates every table and sets user_version to the latest migration', async () => {
+    const db = await createMigratedDb();
+
+    const tables = await db.getAllAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    );
+    expect(tables.map((t) => t.name)).toEqual(TABLES);
+    expect(await userVersion(db)).toBe(MIGRATIONS.length);
+  });
+
+  it('does nothing when the database is already up to date', async () => {
+    const db = await createMigratedDb();
+    await migrate(db);
+
+    expect(await userVersion(db)).toBe(MIGRATIONS.length);
+    const pockets = await db.getAllAsync('SELECT * FROM pockets');
+    expect(pockets).toHaveLength(1);
+  });
+
+  it('rolls back a failing migration, leaving the version untouched', async () => {
+    const db = createNodeDb();
+    const broken = [...MIGRATIONS, { version: MIGRATIONS.length + 1, sql: 'CREATE TABLE oops (' }];
+
+    await expect(migrate(db, broken)).rejects.toThrow();
+    // The valid migrations still applied, the broken one did not.
+    expect(await userVersion(db)).toBe(MIGRATIONS.length);
+  });
+});
+
+describe('migration 1: seed data', () => {
+  it('creates the single "Fixed costs" pocket (R10)', async () => {
+    const db = await createMigratedDb();
+
+    const pockets = await db.getAllAsync<{ name: string; type: string }>(
+      'SELECT name, type FROM pockets',
+    );
+    expect(pockets).toEqual([{ name: 'Fixed costs', type: 'fixed' }]);
+  });
+
+  it('rejects a second fixed pocket', async () => {
+    const db = await createMigratedDb();
+
+    await expect(
+      db.runAsync(
+        "INSERT INTO pockets (name, type, created_at) VALUES ('Other fixed', 'fixed', '2026-12-14T10:00:00.000Z')",
+      ),
+    ).rejects.toThrow(/UNIQUE/);
+  });
+
+  it('creates the single settings row with the app lock off', async () => {
+    const db = await createMigratedDb();
+
+    expect(await db.getAllAsync('SELECT * FROM settings')).toEqual([
+      { id: 1, start_date: null, app_lock: 0 },
+    ]);
+    await expect(db.runAsync('INSERT INTO settings (id) VALUES (2)')).rejects.toThrow(/CHECK/);
+  });
+});
+
+describe('migration 1: constraints', () => {
+  it('accepts a valid expense', async () => {
+    const db = await createMigratedDb();
+    await expect(insertMovementRow(db)).resolves.toMatchObject({ changes: 1 });
+  });
+
+  it.each([
+    ['a decimal amount (money is integer cents)', { amount_cents: 30.5 }],
+    ['an amount given as text', { amount_cents: '30 €' }],
+    ['a zero amount', { amount_cents: 0 }],
+    ['a negative amount', { amount_cents: -3000 }],
+    ['an unknown kind', { kind: 'gift' }],
+    ['an unknown category', { category: 'travel' }],
+    ['an expense without a category (R22)', { category: null }],
+    ['a salary with a category (R22)', { kind: 'salary', category: 'housing' }],
+    ['a date that is not YYYY-MM-DD', { date: '05/12/2026' }],
+    ['a pocket that does not exist', { from_pocket_id: 999 }],
+  ])('rejects a movement with %s', async (_, overrides) => {
+    const db = await createMigratedDb();
+    await expect(insertMovementRow(db, overrides)).rejects.toThrow();
+  });
+
+  it('accepts a refund with a category (R14)', async () => {
+    const db = await createMigratedDb();
+    await expect(insertMovementRow(db, { kind: 'refund' })).resolves.toMatchObject({ changes: 1 });
+  });
+
+  it.each([
+    ['above 100', 101],
+    ['below 0', -1],
+    ['a decimal', 20.5],
+  ])('rejects a savings percent %s', async (_, percent) => {
+    const db = await createMigratedDb();
+    await expect(
+      db.runAsync(
+        'INSERT INTO plan_versions (savings_percent, created_at) VALUES (?, ?)',
+        percent,
+        '2026-12-14T10:00:00.000Z',
+      ),
+    ).rejects.toThrow();
+  });
+
+  it.each(CATEGORIES)('accepts the domain category "%s"', async (category) => {
+    const db = await createMigratedDb();
+    await expect(insertMovementRow(db, { category })).resolves.toMatchObject({ changes: 1 });
+  });
+});
