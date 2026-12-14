@@ -6,3 +6,35 @@ Reads and writes the SQLite database: schema, migrations and queries.
 - No: money calculations. Balances are never stored; `domain/` computes them from movements.
 
 See [docs/architecture.md](../../docs/architecture.md).
+
+## Files
+
+| File                | What it does                                                                 |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `db.ts`             | `Db`: the small database interface every repository uses                     |
+| `openDatabase.ts`   | Opens the app database with expo-sqlite, enables foreign keys, migrates      |
+| `migrations.ts`     | Numbered migrations and `migrate()`; migration 1 is the whole schema         |
+| `movements.ts`, …   | One repository per entity: plain functions, `db` first, camelCase in and out |
+| `testing/nodeDb.ts` | Test-only `Db` on Node's built-in SQLite                                     |
+
+## Migrations
+
+- `PRAGMA user_version` stores the last migration applied. `migrate()` runs the pending ones in order, each in a transaction.
+- **Never edit a migration that is on `main`.** To change the schema, append a new one with the next version number and a test.
+- Tables are `STRICT`, and `CHECK` constraints guard the allowed values (integer cents, kinds, categories, dates). The database rejects bad data even if a bug gets past the app.
+- Foreign keys are on. Deleting a salary deletes its cycle and the movements the cycle created (D2).
+
+## Tests
+
+expo-sqlite is a native module and does not run under Jest. Repositories depend on the `Db` interface, so the tests run them against **real SQLite** through `node:sqlite` (built into Node 22.5+), on a fresh in-memory database per test:
+
+```ts
+/**
+ * @jest-environment node
+ */
+import { createMigratedDb } from './testing/nodeDb';
+
+const db = await createMigratedDb();
+```
+
+Node prints an `ExperimentalWarning` for `node:sqlite`; it is harmless. `openDatabase.ts` fails the typecheck if expo-sqlite ever stops matching `Db`.
