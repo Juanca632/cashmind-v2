@@ -1,5 +1,7 @@
 # CashMind
 
+[![CI](https://github.com/Juanca632/cashmind-v2/actions/workflows/ci.yml/badge.svg)](https://github.com/Juanca632/cashmind-v2/actions/workflows/ci.yml)
+
 A personal finance app for Android: **save first, spend after.** When the salary arrives, fixed costs are set aside and a savings goal is fixed; the app then tells you how much you can spend and whether you are on pace.
 
 > Work in progress. See the [milestones](https://github.com/Juanca632/cashmind-v2/milestones) for the plan.
@@ -29,6 +31,7 @@ npm start        # scan the QR code with Expo Go, or press "a" for the emulator
 | `npm run android`   | Start the dev server and open the Android emulator |
 | `npm run lint`      | ESLint (with Prettier)                             |
 | `npm run typecheck` | TypeScript type check                              |
+| `npm test`          | Unit tests (Jest)                                  |
 | `npm run format`    | Format all files with Prettier                     |
 
 ## License
