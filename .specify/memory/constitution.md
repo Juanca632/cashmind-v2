@@ -1,50 +1,54 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# CashMind Constitution
+
+CashMind is a personal finance app for Android (Expo / React Native, TypeScript): **save first, spend after.** When the salary arrives, fixed costs are set aside and a savings goal is fixed; the app tells how much can be spent and whether spending is on pace. The money rules are in `docs/business-rules.md`.
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Money Is Integer Cents
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+Amounts MUST be stored and computed as integer cents of EUR (the only currency). Floating point MUST NOT be used for money. Formatting money for display MUST go through one shared function.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### II. All Money Logic Lives in `src/domain/`
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+Every money calculation (balances, can spend, goals, pending savings, pace, statistics) MUST be a pure function in `src/domain/`: data in, result out. `src/domain/` MUST NOT import React, Expo (SQLite included) or the other layers; ESLint enforces this. Screens (`src/features/`) and storage (`src/data/`) MUST NOT calculate money. Balances MUST NOT be stored: they are computed from movements. See `docs/architecture.md`.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### III. Every Rule Example Is a Test
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Every numeric example in `docs/business-rules.md` MUST be a unit test of `src/domain/`. A new or changed rule MUST come with its example and its test in the same change.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### IV. Keep It Simple (YAGNI)
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+Build only what the current feature needs. No speculative abstractions, layers, libraries or settings "for later". Anything not in the current issue goes to "Out of scope" in its spec.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### V. Local and Private
+
+All financial data MUST stay on the device (SQLite). No backend, no bank connection, no accounts. Financial data MUST NOT be logged or sent over the network. Android's own backup of app data is allowed.
+
+### VI. Android Only
+
+Android is the only target. iOS and web are out of scope.
+
+### VII. English in the Repository
+
+All code, comments, docs, specs, commits, PRs and issues MUST be in English.
+
+## Technical Constraints
+
+- Expo SDK 58: Expo APIs change every SDK release, so read the versioned docs for the installed SDK before using them.
+- Navigation uses Expo Router; files in `src/app/` are thin routes that render screens from `src/features/`.
+- Data lives in `expo-sqlite`. Migrations MUST be numbered and run in a transaction. From v1.0.0 they MUST preserve all existing user data.
+- Dates are real calendar dates (`YYYY-MM-DD`); a movement cannot be dated after today (R28).
+
+## Development Workflow
+
+- One GitHub issue per feature = one Spec Kit spec. Specs MUST stay short and list what is out of scope.
+- Rules a spec relies on are cited by number (R1–R28); a spec MUST NOT silently change a rule: rule changes update `docs/business-rules.md` in the same PR.
+- Tasks MUST be small enough to verify with a test or on the phone.
+- Lint, typecheck and tests MUST pass; `main` only accepts pull requests with a green CI.
+- The main journeys MUST be run end to end on a real phone or emulator before each release.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution takes precedence over other practices. Amending it requires the developer's approval and a version bump (MAJOR: a principle removed or redefined; MINOR: a principle or section added; PATCH: wording). `CLAUDE.md` and `AGENTS.md` hold runtime guidance for agents and MUST stay consistent with it.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-14
