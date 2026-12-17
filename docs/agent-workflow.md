@@ -39,8 +39,8 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 | Status | Issue                       | Pattern introduced                                                 | Why here                                                                                                                                                                                 |
 | ------ | --------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ✅     | #5 SQLite                   | **One-off research subagent**, plus **`/code-review` as verifier** | Long docs (Expo, Anthropic) read outside the main context. First independent review of a PR.                                                                                             |
-| ⬜     | #6 Balances and golden rule | **First custom subagent: `rule-test-writer`** (generator-verifier) | Domain tests written from `docs/business-rules.md` alone, without seeing the implementation. Tests then follow the rule, not the code. This also enforces test-first (Constitution III). |
-| ⬜     | #6                          | **`/code-review` at `high`** on `domain/`                          | Money logic deserves the deeper review. Compare its findings and cost with the `medium` run on #5.                                                                                       |
+| ✅     | #6 Balances and golden rule | **First custom subagent: `rule-test-writer`** (generator-verifier) | Domain tests written from `docs/business-rules.md` alone, without seeing the implementation. Tests then follow the rule, not the code. This also enforces test-first (Constitution III). |
+| ✅     | #6                          | **`/code-review` at `high`** on `domain/`                          | Money logic deserves the deeper review. Compare its findings and cost with the `medium` run on #5.                                                                                       |
 | ⬜     | #7 and #8 (domain)          | **Parallel agents in worktrees**, each with `rule-test-writer`     | Two independent modules, so this is genuine parallelism. Practises orchestration: split, launch, merge, resolve.                                                                         |
 | ⬜     | F1 Movements                | **Spec Kit + agents**: research subagent during `/speckit-plan`    | The first spec-driven feature. Agents feed the plan; the developer approves it before any code.                                                                                          |
 | ⬜     | F1–F3                       | **Custom reviewer: `constitution-reviewer`** (read-only)           | A verifier that checks this repo's own principles: cents, pure `domain/`, every example is a test, no money math in screens.                                                             |
@@ -53,6 +53,11 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **#6:**
+  - `rule-test-writer` (Sonnet) wrote 38 tests from the rules alone in about 34k tokens and 84 s; a follow-up test cost about 4k more. Worth it. Before any test existed, it forced a missing rule into the open: D3, which kind of movement moves money in which direction.
+  - A planted bug (clamping a pocket at 0) was caught only by the seeded property test of the golden rule, not by any hand-written example.
+  - `/code-review high` used about 79k tokens and found one real gap: D3 did not say who splits an expense bigger than its pocket (R16, R17). The rule was fixed. Similar cost to `medium` on #5, with a useful result.
+  - The agent's report was checked, not trusted: `git status` for the files it touched, the test run, and a read of every test.
 - **#5:**
   - The research subagent read about 60k tokens of docs and returned a one-page summary. It was worth it: it found the testing approach (`node:sqlite`) that shaped the design.
   - `/code-review medium` used about 85k tokens and reported no findings. Cheap reassurance, not proof; the 42 tests carry the evidence.

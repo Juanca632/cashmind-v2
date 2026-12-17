@@ -63,6 +63,14 @@ Principle: the app **reflects reality and warns, but does not block** movements.
 
 - **D1. History:** balances only count movements dated on or after the start date. Imported history (R21) is dated earlier, so it only shows in statistics. Importing again = delete movements dated before the start date and insert the new ones.
 - **D2. Edit or delete a salary:** if I change its amount, its cycle recalculates its goal with the same stored %. If I delete it, its cycle and the movements the cycle created are deleted.
+- **D3. Movement direction:** a movement moves its amount (always positive) from one place to another; an empty place (`null`) means the free balance. Its kind says whether the money crosses the edge of the account:
+  - `salary`, `other_income`, `refund` and `opening` bring money **in** from outside, into `to` (empty = free balance).
+  - `expense` takes money **out** of the account, from `from` (empty = free balance; a pocket for R5, R16 and R26).
+  - `transfer` moves money **inside** the account, from `from` to `to`: the total balance does not change.
+
+  Example: salary 2,000 € into the free balance → balance 2,000 €, free 2,000 €. Transfer 900 € from the free balance to the fixed costs pocket → balance 2,000 €, free 1,100 €, fixed costs pocket 900 €. Rent 700 € paid from the fixed costs pocket → balance 1,300 €, free 1,100 €, fixed costs pocket 200 €.
+
+  **An expense from a pocket never takes more than the pocket holds.** When I pay more (R16, R17), the payment is stored as two expenses: what the pocket holds, from the pocket, and the rest from the free balance. Balances just add up the movements; whoever records the payment splits it. Example: budget "Birthday gift" 60 €, gift 80 € → 60 € from the budget (now 0 €) + 20 € from the free balance (free −20 €). A negative pocket therefore means inconsistent data, e.g. after editing the past (R27), and the app shows it instead of hiding it.
 
 ## Open questions (to settle in the specs)
 
