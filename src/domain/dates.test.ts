@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { addOneMonth, daysBetween, isInCycle } from './dates';
+import { addDays, addOneMonth, daysBetween, isInCycle } from './dates';
 
 describe('addOneMonth', () => {
   it('keeps the day of the month', () => {
@@ -14,6 +14,14 @@ describe('addOneMonth', () => {
     expect(addOneMonth('2027-01-31')).toBe('2027-02-28');
     expect(addOneMonth('2028-01-31')).toBe('2028-02-29');
     expect(addOneMonth('2026-03-31')).toBe('2026-04-30');
+  });
+});
+
+describe('addDays', () => {
+  it('crosses months and years, and goes back with a negative count', () => {
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+    expect(addDays('2026-11-25', 0)).toBe('2026-11-25');
   });
 });
 

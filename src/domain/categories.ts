@@ -2,6 +2,8 @@
  * Spending by category for the statistics (R14, R22).
  * All amounts are integer cents. Contract only: every body throws until the module is built.
  */
+import { isInCycle } from './dates';
+import { CATEGORIES } from './types';
 import type { Category, CycleRange, Movement } from './types';
 
 /**
@@ -14,5 +16,12 @@ export function spendingByCategory(
   movements: readonly Movement[],
   range: CycleRange,
 ): Record<Category, number> {
-  throw new Error('Not implemented');
+  const totals = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+  for (const m of movements) {
+    if (m.category === null || !isInCycle(m.date, range)) continue;
+    // R14: a refund is subtracted from its category, wherever the money went back to.
+    if (m.kind === 'expense') totals[m.category] += m.amountCents;
+    else if (m.kind === 'refund') totals[m.category] -= m.amountCents;
+  }
+  return totals;
 }
