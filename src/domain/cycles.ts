@@ -186,6 +186,8 @@ export function checkPlan(
   return {
     fixedPercent: Math.round((100 * fixedCostsCents) / lastSalaryCents),
     maxSavingsPercent,
-    ok: fits(savingsPercent),
+    // 0 % always fits: when the fixed costs alone exceed the salary, nothing can be saved,
+    // but the plan can still be saved (R23).
+    ok: savingsPercent === 0 || fits(savingsPercent),
   };
 }

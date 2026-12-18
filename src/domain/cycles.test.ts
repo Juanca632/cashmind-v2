@@ -875,13 +875,13 @@ describe('checkPlan (R23)', () => {
     expect(checkPlan(200000, 200000, 1)?.ok).toBe(false);
   });
 
-  it('R23: AMBIGUOUS - fixed costs above the salary -> maximum 0 %, nothing can be saved', () => {
-    // AMBIGUOUS: R23 does not say what happens when the fixed costs alone exceed 100 % of the
-    // salary. Literal reading: fixed % + savings % > 100 % for any savings %, so ok is false
-    // (even for 0 %) and the maximum is floored at 0 rather than negative.
-    const check = checkPlan(80000, 90000, 0);
-    expect(check?.maxSavingsPercent).toBe(0);
-    expect(check?.ok).toBe(false);
+  it('R23: fixed costs above the salary -> 0 % savings is the only plan that fits', () => {
+    // Fixed 900 € > salary 800 €: nothing can be saved, but the plan can still be saved at 0 %
+    // (the app warns, it does not block).
+    const zero = checkPlan(80000, 90000, 0);
+    expect(zero?.maxSavingsPercent).toBe(0);
+    expect(zero?.ok).toBe(true);
+    expect(checkPlan(80000, 90000, 1)?.ok).toBe(false);
   });
 
   it('R23: property - ok exactly when savings % + fixed % <= 100 %, and max is the highest whole % that fits (250 cases)', () => {
