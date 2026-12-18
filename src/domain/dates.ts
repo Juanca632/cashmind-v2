@@ -26,6 +26,13 @@ export function addOneMonth(date: IsoDate): IsoDate {
   return toIso(new Date(Date.UTC(year, month, Math.min(d.getUTCDate(), lastDay))));
 }
 
+/** The date `days` days after `date` (before it when negative). */
+export function addDays(date: IsoDate, days: number): IsoDate {
+  const d = toUtc(date);
+  d.setUTCDate(d.getUTCDate() + days);
+  return toIso(d);
+}
+
 /** Whole days from `from` to `to`: 0 for the same day, negative when `to` is earlier. */
 export function daysBetween(from: IsoDate, to: IsoDate): number {
   return Math.round((toUtc(to).getTime() - toUtc(from).getTime()) / DAY_MS);
