@@ -105,3 +105,15 @@ export interface Settings {
   /** R25 */
   appLock: boolean;
 }
+
+/**
+ * R2: a cycle runs from the day its salary arrives up to the day before the next salary.
+ * `nextStart` is the next salary's date (exclusive), or `null` while the cycle is still open.
+ */
+export interface CycleRange {
+  start: IsoDate;
+  nextStart: IsoDate | null;
+}
+
+/** A movement that domain/ asks data/ to record. data/ gives it an id and, if needed, a cycle. */
+export type MovementDraft = Omit<Movement, 'id' | 'cycleId'>;
