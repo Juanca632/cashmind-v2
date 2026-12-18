@@ -1,8 +1,9 @@
 /**
  * Cycles: open a cycle from a salary, set aside the fixed costs, the savings goal,
  * pending savings and "Done for this cycle" (R2–R5, R11, R13, R17, R19, R23, R24, R26, D2).
- * All amounts are integer cents. Contract only: every body throws until the module is built.
+ * All amounts are integer cents.
  */
+import { isInCycle } from './dates';
 import type { Cycle, CycleRange, FixedExpense, Movement, MovementDraft } from './types';
 
 /**
@@ -10,24 +11,26 @@ import type { Cycle, CycleRange, FixedExpense, Movement, MovementDraft } from '.
  * whatever its frequency. Cancelled fixed costs (`active: false`) do not count.
  */
 export function fixedCostsReserve(fixedExpenses: readonly FixedExpense[]): number {
-  throw new Error('Not implemented');
+  return fixedExpenses.reduce((sum, f) => (f.active ? sum + f.amountCents : sum), 0);
 }
 
 /**
  * R3, R13, R24: the cycle's savings goal = `savingsPercent` % of the **salary**, capped at what
  * is left after the fixed costs (never below 0). Other income never changes it (R13).
+ * When % × salary is not a whole number of cents, it is rounded **down** to the cent.
  */
 export function cycleGoal(
   salaryCents: number,
   savingsPercent: number,
   fixedReservedCents: number,
 ): number {
-  throw new Error('Not implemented');
+  const percentOfSalary = Math.floor((savingsPercent * salaryCents) / 100);
+  return Math.min(percentOfSalary, Math.max(0, salaryCents - fixedReservedCents));
 }
 
 /** R24: `false` when the salary does not even cover the fixed costs; the app shows a warning. */
 export function salaryCoversFixedCosts(salaryCents: number, fixedReservedCents: number): boolean {
-  throw new Error('Not implemented');
+  return salaryCents >= fixedReservedCents;
 }
 
 export interface OpenCycleInput {
@@ -54,7 +57,33 @@ export interface OpenedCycle {
 
 /** R2, R3, R4, R12, R19, R24: everything that happens the day a salary arrives. */
 export function openCycle(input: OpenCycleInput): OpenedCycle {
-  throw new Error('Not implemented');
+  const { salary, savingsPercent, fixedExpenses, fixedPocketId } = input;
+  const fixedReservedCents = fixedCostsReserve(fixedExpenses);
+  const reserve: MovementDraft | null =
+    fixedReservedCents > 0
+      ? {
+          date: salary.date,
+          kind: 'transfer',
+          amountCents: fixedReservedCents,
+          fromPocketId: null,
+          toPocketId: fixedPocketId,
+          category: null,
+          note: null,
+          fixedExpenseId: null,
+        }
+      : null;
+  return {
+    cycle: {
+      salaryMovementId: salary.id,
+      startDate: salary.date,
+      savingsPercent,
+      goalCents: cycleGoal(salary.amountCents, savingsPercent, fixedReservedCents),
+      fixedReservedCents,
+      savingsDone: false,
+    },
+    reserve,
+    salaryCoversFixedCosts: salaryCoversFixedCosts(salary.amountCents, fixedReservedCents),
+  };
 }
 
 /**
@@ -62,7 +91,7 @@ export function openCycle(input: OpenCycleInput): OpenedCycle {
  * returns the new goal.
  */
 export function recalculateGoal(cycle: Cycle, newSalaryCents: number): number {
-  throw new Error('Not implemented');
+  return cycleGoal(newSalaryCents, cycle.savingsPercent, cycle.fixedReservedCents);
 }
 
 /**
@@ -75,12 +104,27 @@ export function savedThisCycle(
   range: CycleRange,
   savingsPocketIds: ReadonlySet<number>,
 ): number {
-  throw new Error('Not implemented');
+  let net = 0;
+  for (const m of movements) {
+    // Only transfers count: an opening balance is not saving (R18), an expense is not
+    // taking out (R26).
+    if (m.kind !== 'transfer' || !isInCycle(m.date, range)) continue;
+    if (m.fromPocketId === null && m.toPocketId !== null && savingsPocketIds.has(m.toPocketId)) {
+      net += m.amountCents;
+    } else if (
+      m.toPocketId === null &&
+      m.fromPocketId !== null &&
+      savingsPocketIds.has(m.fromPocketId)
+    ) {
+      net -= m.amountCents;
+    }
+  }
+  return Math.max(0, net);
 }
 
 /** R11: goal − saved this cycle, never below 0; 0 after "Done for this cycle". */
 export function pendingSavings(goalCents: number, savedCents: number, done: boolean): number {
-  throw new Error('Not implemented');
+  return done ? 0 : Math.max(0, goalCents - savedCents);
 }
 
 /**
@@ -94,7 +138,23 @@ export function fixedCostPayment(
   fixedPocketBalanceCents: number,
   date: string,
 ): MovementDraft[] {
-  throw new Error('Not implemented');
+  // D3: a negative pocket is inconsistent data; treat it as empty.
+  const fromPocket = Math.min(fixed.amountCents, Math.max(0, fixedPocketBalanceCents));
+  const fromFree = fixed.amountCents - fromPocket;
+  const part = (amountCents: number, fromPocketId: number | null): MovementDraft => ({
+    date,
+    kind: 'expense',
+    amountCents,
+    fromPocketId,
+    toPocketId: null,
+    category: fixed.category,
+    note: null,
+    fixedExpenseId: fixed.id,
+  });
+  const parts: MovementDraft[] = [];
+  if (fromPocket > 0) parts.push(part(fromPocket, fixedPocketId));
+  if (fromFree > 0) parts.push(part(fromFree, null));
+  return parts;
 }
 
 export interface PlanCheck {
@@ -108,12 +168,24 @@ export interface PlanCheck {
 
 /**
  * R23: checks a plan against the **last recorded salary**. `null` when there is no salary yet,
- * so nothing can be checked.
+ * so nothing can be checked (a salary of 0 cents is treated the same: no % can be computed).
  */
 export function checkPlan(
   lastSalaryCents: number | null,
   fixedCostsCents: number,
   savingsPercent: number,
 ): PlanCheck | null {
-  throw new Error('Not implemented');
+  if (lastSalaryCents === null || lastSalaryCents <= 0) return null;
+  const leftCents = lastSalaryCents - fixedCostsCents;
+  // Integer test: savings % + fixed % <= 100 %  <=>  % × salary <= 100 × (salary − fixed).
+  const fits = (percent: number) => percent * lastSalaryCents <= 100 * leftCents;
+  const maxSavingsPercent = Math.min(
+    100,
+    Math.max(0, Math.floor((100 * leftCents) / lastSalaryCents)),
+  );
+  return {
+    fixedPercent: Math.round((100 * fixedCostsCents) / lastSalaryCents),
+    maxSavingsPercent,
+    ok: fits(savingsPercent),
+  };
 }
