@@ -41,7 +41,7 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 | ✅     | #5 SQLite                   | **One-off research subagent**, plus **`/code-review` as verifier** | Long docs (Expo, Anthropic) read outside the main context. First independent review of a PR.                                                                                             |
 | ✅     | #6 Balances and golden rule | **First custom subagent: `rule-test-writer`** (generator-verifier) | Domain tests written from `docs/business-rules.md` alone, without seeing the implementation. Tests then follow the rule, not the code. This also enforces test-first (Constitution III). |
 | ✅     | #6                          | **`/code-review` at `high`** on `domain/`                          | Money logic deserves the deeper review. Compare its findings and cost with the `medium` run on #5.                                                                                       |
-| ⬜     | #7 and #8 (domain)          | **Parallel agents in worktrees**, each with `rule-test-writer`     | Two independent modules, so this is genuine parallelism. Practises orchestration: split, launch, merge, resolve.                                                                         |
+| ✅     | #7 and #8 (domain)          | **Parallel agents in worktrees**, each with `rule-test-writer`     | Two independent modules, so this is genuine parallelism. Practises orchestration: split, launch, merge, resolve.                                                                         |
 | ⬜     | F1 Movements                | **Spec Kit + agents**: research subagent during `/speckit-plan`    | The first spec-driven feature. Agents feed the plan; the developer approves it before any code.                                                                                          |
 | ⬜     | F1–F3                       | **Custom reviewer: `constitution-reviewer`** (read-only)           | A verifier that checks this repo's own principles: cents, pure `domain/`, every example is a test, no money math in screens.                                                             |
 | ⬜     | When a check repeats        | **Hooks** (e.g. run lint or tests at the end of a session)         | Automate only what has been done by hand 2–3 times.                                                                                                                                      |
@@ -53,6 +53,12 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **#7 and #8:**
+  - Before splitting, a shared contract was written by hand: the types, the date helpers (with tests) and empty stubs. Writing it surfaced a helper both sides needed (`addOneMonth`). Then two `rule-test-writer` agents and two implementers ran in two worktrees, and the merge had no conflicts.
+  - Cost: tests about 58k tokens (#7, 172 s) and 37k (#8, 93 s); implementations about 100k (#7, 47 s) and 92k (#8, 39 s). Running in parallel saved wall time, not tokens. Worth it for two independent modules; not for tightly coupled ones.
+  - The test writer made an arithmetic mistake in one #7 test. The implementer reported it instead of editing the test, and a hand check confirmed it. Generator and verifier checked each other.
+  - Their `// AMBIGUOUS:` notes turned into four decisions for the developer, recorded in R20 and R23 before or right after the code.
+  - Friction: a worktree has no `node_modules`; it was linked from the main checkout.
 - **#6:**
   - `rule-test-writer` (Sonnet) wrote 38 tests from the rules alone in about 34k tokens and 84 s; a follow-up test cost about 4k more. Worth it. Before any test existed, it forced a missing rule into the open: D3, which kind of movement moves money in which direction.
   - A planted bug (clamping a pocket at 0) was caught only by the seeded property test of the golden rule, not by any hand-written example.
