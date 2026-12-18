@@ -28,7 +28,10 @@ export interface Pace {
   totalDays: number;
   /** Today's day in the cycle: the start is day 1. */
   dayNumber: number;
-  /** Spending counted by the pace so far (R20, R22: only what comes out of "can spend"). */
+  /**
+   * Spending counted by the pace so far (R20, R22): expenses paid from the free balance
+   * minus refunds into it.
+   */
   spentCents: number;
   /** The line's end: spent + what I can still spend. */
   lineEndCents: number;
@@ -38,9 +41,12 @@ export interface Pace {
   status: PaceStatus;
   /** One point per day from the start to today, for the chart. */
   points: PacePoint[];
-  /** "~X € a day until [estimatedEnd]" = can spend / days left. `null` when `salaryLate`. */
+  /**
+   * "~X € a day until [estimatedEnd]" = can spend / days left, rounded down to the cent;
+   * on the last day, all of can spend. `null` when `salaryLate`.
+   */
   perDayCents: number | null;
-  /** Edge case: today is after the estimated end and no salary has opened a new cycle. */
+  /** Edge case: today is on or after the estimated end and no salary has opened a new cycle. */
   salaryLate: boolean;
 }
 
