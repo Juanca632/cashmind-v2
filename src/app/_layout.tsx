@@ -1,5 +1,27 @@
 import { Stack } from 'expo-router';
+import { SQLiteProvider } from 'expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
+
+import { DATABASE_NAME, initDatabase } from '@/data/openDatabase';
+
+// Shown if the database cannot be opened or a screen fails.
+export { ErrorBoundary } from 'expo-router';
 
 export default function RootLayout() {
-  return <Stack />;
+  return (
+    <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
+      <StatusBar style="dark" />
+      <Stack>
+        <Stack.Screen name="index" options={{ title: 'CashMind' }} />
+        <Stack.Screen
+          name="movements/new"
+          options={{ title: 'New movement', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="movements/[id]"
+          options={{ title: 'Edit movement', presentation: 'modal' }}
+        />
+      </Stack>
+    </SQLiteProvider>
+  );
 }
