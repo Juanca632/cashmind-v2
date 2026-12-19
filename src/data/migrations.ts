@@ -102,6 +102,11 @@ export const MIGRATIONS: Migration[] = [
 export async function migrate(db: Db, migrations: Migration[] = MIGRATIONS): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
+  const latest = Math.max(0, ...migrations.map((m) => m.version));
+  if (current > latest) {
+    // Another app's file, or one from a newer version: stop before touching it.
+    throw new Error(`Unknown database version ${current}: this app knows up to ${latest}.`);
+  }
 
   const pending = migrations
     .filter((m) => m.version > current)

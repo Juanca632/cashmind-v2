@@ -50,6 +50,16 @@ describe('migrate', () => {
     expect(pockets).toHaveLength(1);
   });
 
+  it('stops on a database it does not know, such as the one of CashMind v1, without touching it', async () => {
+    const db = createNodeDb();
+    const version = MIGRATIONS.length + 1;
+    await db.execAsync(`CREATE TABLE entry (id INTEGER); PRAGMA user_version = ${version}`);
+
+    await expect(migrate(db)).rejects.toThrow(/Unknown database version/);
+    expect(await userVersion(db)).toBe(version);
+    expect(await db.getAllAsync('SELECT name FROM sqlite_master')).toEqual([{ name: 'entry' }]);
+  });
+
   it('rolls back a failing migration, leaving the version untouched', async () => {
     const db = createNodeDb();
     const broken = [...MIGRATIONS, { version: MIGRATIONS.length + 1, sql: 'CREATE TABLE oops (' }];

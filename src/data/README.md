@@ -12,10 +12,13 @@ See [docs/architecture.md](../../docs/architecture.md).
 | File                | What it does                                                                 |
 | ------------------- | ---------------------------------------------------------------------------- |
 | `db.ts`             | `Db`: the small database interface every repository uses                     |
-| `openDatabase.ts`   | Opens the app database with expo-sqlite, enables foreign keys, migrates      |
+| `openDatabase.ts`   | `initDatabase`: enables foreign keys and migrates; `SQLiteProvider` runs it  |
+| `useDb.ts`          | The hook that gives screens the database                                     |
 | `migrations.ts`     | Numbered migrations and `migrate()`; migration 1 is the whole schema         |
 | `movements.ts`, …   | One repository per entity: plain functions, `db` first, camelCase in and out |
 | `testing/nodeDb.ts` | Test-only `Db` on Node's built-in SQLite                                     |
+
+The file is `cashmind-v2.db`, not `cashmind.db`: that is CashMind v1's, and Expo Go can keep both projects' files in the same folder.
 
 ## Migrations
 
