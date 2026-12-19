@@ -3,8 +3,11 @@ import type { Cycle } from '@/domain/types';
 import type { Db } from './db';
 
 export type CycleInput = Omit<Cycle, 'id'>;
-/** What can change after a cycle opens: its goal when the salary is edited (D2) and "Done" (R11). */
-export type CycleChanges = Pick<Cycle, 'goalCents' | 'fixedReservedCents' | 'savingsDone'>;
+/** What can change after a cycle opens: its start and goal when the salary is edited (D2) and "Done" (R11). */
+export type CycleChanges = Pick<
+  Cycle,
+  'startDate' | 'goalCents' | 'fixedReservedCents' | 'savingsDone'
+>;
 
 type Row = Omit<Cycle, 'savingsDone'> & { savingsDone: number };
 
@@ -36,7 +39,10 @@ export async function insertCycle(db: Db, cycle: CycleInput): Promise<Cycle> {
 
 export async function updateCycle(db: Db, id: number, changes: CycleChanges): Promise<void> {
   await db.runAsync(
-    'UPDATE cycles SET goal_cents = ?, fixed_reserved_cents = ?, savings_done = ? WHERE id = ?',
+    `UPDATE cycles
+     SET start_date = ?, goal_cents = ?, fixed_reserved_cents = ?, savings_done = ?
+     WHERE id = ?`,
+    changes.startDate,
     changes.goalCents,
     changes.fixedReservedCents,
     changes.savingsDone ? 1 : 0,

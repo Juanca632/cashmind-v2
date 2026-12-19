@@ -168,16 +168,19 @@ describe('cycles', () => {
     });
   });
 
-  it('updates the goal (D2) and "Done for this cycle" (R11)', async () => {
+  it('updates the start and the goal (D2) and "Done for this cycle" (R11)', async () => {
     const { cycle } = await openCycle();
 
     await updateCycle(db, cycle.id, {
+      startDate: '2026-11-24',
       goalCents: 50000,
       fixedReservedCents: 90000,
       savingsDone: true,
     });
 
-    expect(await listCycles(db)).toEqual([{ ...cycle, goalCents: 50000, savingsDone: true }]);
+    expect(await listCycles(db)).toEqual([
+      { ...cycle, startDate: '2026-11-24', goalCents: 50000, savingsDone: true },
+    ]);
   });
 
   it('allows only one cycle per salary', async () => {

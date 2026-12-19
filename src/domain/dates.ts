@@ -4,6 +4,9 @@
  */
 import type { CycleRange, IsoDate } from './types';
 
+/** Stands for "no start date yet" (R18): every movement is dated after it, so all of them count. */
+export const EARLIEST_DATE: IsoDate = '0000-01-01';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function toUtc(date: IsoDate): Date {

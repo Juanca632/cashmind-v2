@@ -42,7 +42,7 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 | ✅     | #6 Balances and golden rule | **First custom subagent: `rule-test-writer`** (generator-verifier) | Domain tests written from `docs/business-rules.md` alone, without seeing the implementation. Tests then follow the rule, not the code. This also enforces test-first (Constitution III). |
 | ✅     | #6                          | **`/code-review` at `high`** on `domain/`                          | Money logic deserves the deeper review. Compare its findings and cost with the `medium` run on #5.                                                                                       |
 | ✅     | #7 and #8 (domain)          | **Parallel agents in worktrees**, each with `rule-test-writer`     | Two independent modules, so this is genuine parallelism. Practises orchestration: split, launch, merge, resolve.                                                                         |
-| ⬜     | F1 Movements                | **Spec Kit + agents**: research subagent during `/speckit-plan`    | The first spec-driven feature. Agents feed the plan; the developer approves it before any code.                                                                                          |
+| ✅     | F1 Movements                | **Spec Kit + agents**: research subagent during `/speckit-plan`    | The first spec-driven feature. Agents feed the plan; the developer approves it before any code.                                                                                          |
 | ⬜     | F1–F3                       | **Custom reviewer: `constitution-reviewer`** (read-only)           | A verifier that checks this repo's own principles: cents, pure `domain/`, every example is a test, no money math in screens.                                                             |
 | ⬜     | When a check repeats        | **Hooks** (e.g. run lint or tests at the end of a session)         | Automate only what has been done by hand 2–3 times.                                                                                                                                      |
 | ⬜     | F5 Home and later screens   | **UI verifier**: an agent that runs the app and checks the screen  | The verifier pattern applied to UI instead of code.                                                                                                                                      |
@@ -52,6 +52,13 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 ## Lessons log
 
 Newest first. One line per issue: pattern, cost, verdict.
+
+- **F1 (#9):**
+  - The research subagent used about 142k tokens and 139 s to answer seven questions for `/speckit-plan`. Worth it: it found two traps before any code existed (UTC dates give yesterday just after midnight; expo-sqlite transactions cannot be nested). Its main claims were checked against the installed source.
+  - `rule-test-writer` wrote 90 tests in about 38k tokens and 115 s, while the main session connected the database. It raised two unclear cases (`12.` and `.5`), decided by the main session.
+  - 356 green tests missed a crash on the first launch on a phone: Expo Go opened CashMind v1's `cashmind.db`. The tests always start from an empty database. Only running the real app finds this kind of bug.
+  - `/code-review medium` used about 173k tokens and found three real navigation bugs that the tests and the phone check had missed: a double tap opened two forms, a form opened on its own did not close, and leaving during a save left the list out of date. Each one got a failing test before its fix.
+  - A planted bug (no guard against a double tap) passed the first version of its test, because SQLite's own error hid it. Checking that a test can fail is worth the minute it takes.
 
 - **#7 and #8:**
   - Before splitting, a shared contract was written by hand: the types, the date helpers (with tests) and empty stubs. Writing it surfaced a helper both sides needed (`addOneMonth`). Then two `rule-test-writer` agents and two implementers ran in two worktrees, and the merge had no conflicts.
