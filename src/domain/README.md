@@ -10,11 +10,13 @@ See [docs/architecture.md](../../docs/architecture.md).
 
 ## Modules
 
-| File            | What it computes                                                     | Rules                                        |
-| --------------- | -------------------------------------------------------------------- | -------------------------------------------- |
-| `types.ts`      | Shared types, no logic                                               | —                                            |
-| `dates.ts`      | Date helpers (`addDays`, `addOneMonth`, `daysBetween`, `isInCycle`)  | R2                                           |
-| `balances.ts`   | Total, free and pocket balances; can spend                           | R1, R6, R8, R9, D1, D3                       |
-| `cycles.ts`     | Open a cycle, fixed costs reserve, goal, pending savings, plan check | R2–R5, R11, R13, R17, R19, R23, R24, R26, D2 |
-| `pace.ts`       | Spending pace chart, 🟢🟡🔴 status, "~X € a day"                     | R20, R22                                     |
-| `categories.ts` | Spending by category for the statistics                              | R14, R22                                     |
+| File               | What it computes                                                     | Rules                                        |
+| ------------------ | -------------------------------------------------------------------- | -------------------------------------------- |
+| `types.ts`         | Shared types, no logic                                               | —                                            |
+| `dates.ts`         | Date helpers (`addDays`, `addOneMonth`, `daysBetween`, `isInCycle`)  | R2                                           |
+| `balances.ts`      | Total, free and pocket balances; can spend                           | R1, R6, R8, R9, D1, D3                       |
+| `cycles.ts`        | Open a cycle, fixed costs reserve, goal, pending savings, plan check | R2–R5, R11, R13, R17, R19, R23, R24, R26, D2 |
+| `pace.ts`          | Spending pace chart, 🟢🟡🔴 status, "~X € a day"                     | R20, R22                                     |
+| `categories.ts`    | Spending by category for the statistics                              | R14, R22                                     |
+| `money.ts`         | Read euros typed by the user and show cents as text                  | —                                            |
+| `movementRules.ts` | What can be saved, the effect of a correction, the current cycle     | R12, R22, R27, R28, D3                       |
