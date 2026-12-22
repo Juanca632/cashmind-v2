@@ -21,6 +21,15 @@ export default function RootLayout() {
           name="movements/[id]"
           options={{ title: 'Edit movement', presentation: 'modal' }}
         />
+        <Stack.Screen name="plan/index" options={{ title: 'Plan' }} />
+        <Stack.Screen
+          name="plan/fixed/new"
+          options={{ title: 'New fixed cost', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="plan/fixed/[id]"
+          options={{ title: 'Edit fixed cost', presentation: 'modal' }}
+        />
       </Stack>
     </SQLiteProvider>
   );

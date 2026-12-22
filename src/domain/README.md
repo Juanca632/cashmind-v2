@@ -20,3 +20,4 @@ See [docs/architecture.md](../../docs/architecture.md).
 | `categories.ts`    | Spending by category for the statistics                              | R14, R22                                     |
 | `money.ts`         | Read euros typed by the user and show cents as text                  | —                                            |
 | `movementRules.ts` | What can be saved, the effect of a correction, the current cycle     | R12, R22, R27, R28, D3                       |
+| `planRules.ts`     | What a fixed cost needs, the savings % as typed, the last salary     | R17, R18, R22, R23                           |

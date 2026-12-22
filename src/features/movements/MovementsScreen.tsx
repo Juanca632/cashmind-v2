@@ -10,9 +10,10 @@ import { formatEuros } from '@/domain/money';
 import type { Movement } from '@/domain/types';
 
 import { colors } from '../colors';
-import { CATEGORY_LABELS, KIND_LABELS } from './labels';
+import { CATEGORY_LABELS } from '../shared/labels';
+import { KIND_LABELS } from './labels';
 import { loadMovements } from './movementUseCases';
-import { formatDate } from './today';
+import { formatDate } from '../shared/today';
 
 type Data = Awaited<ReturnType<typeof loadMovements>>;
 
@@ -48,6 +49,13 @@ export function MovementsScreen() {
       <View style={styles.header}>
         <Text style={styles.balanceLabel}>Balance</Text>
         <Text style={styles.balance}>{formatEuros(data.balanceCents)}</Text>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.plan}
+          onPress={() => router.navigate('/plan')}
+        >
+          <Text style={styles.planText}>Plan</Text>
+        </Pressable>
       </View>
       <FlatList
         data={data.movements}
@@ -104,6 +112,8 @@ const styles = StyleSheet.create({
   header: { padding: 24, alignItems: 'center', backgroundColor: colors.surface },
   balanceLabel: { fontSize: 16, color: colors.textMuted },
   balance: { fontSize: 40, fontWeight: 'bold', color: colors.text },
+  plan: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 24 },
+  planText: { fontSize: 16, fontWeight: '600', color: colors.primary },
   list: { paddingHorizontal: 16 },
   empty: { paddingVertical: 48, textAlign: 'center', fontSize: 16, color: colors.textMuted },
   row: {

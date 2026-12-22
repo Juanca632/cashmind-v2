@@ -43,7 +43,7 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 | ✅     | #6                          | **`/code-review` at `high`** on `domain/`                          | Money logic deserves the deeper review. Compare its findings and cost with the `medium` run on #5.                                                                                       |
 | ✅     | #7 and #8 (domain)          | **Parallel agents in worktrees**, each with `rule-test-writer`     | Two independent modules, so this is genuine parallelism. Practises orchestration: split, launch, merge, resolve.                                                                         |
 | ✅     | F1 Movements                | **Spec Kit + agents**: research subagent during `/speckit-plan`    | The first spec-driven feature. Agents feed the plan; the developer approves it before any code.                                                                                          |
-| ⬜     | F1–F3                       | **Custom reviewer: `constitution-reviewer`** (read-only)           | A verifier that checks this repo's own principles: cents, pure `domain/`, every example is a test, no money math in screens.                                                             |
+| ✅     | F2 Plan                     | **Custom reviewer: `constitution-reviewer`** (read-only)           | A verifier that checks this repo's own principles: cents, pure `domain/`, every example is a test, no money math in screens.                                                             |
 | ⬜     | When a check repeats        | **Hooks** (e.g. run lint or tests at the end of a session)         | Automate only what has been done by hand 2–3 times.                                                                                                                                      |
 | ⬜     | F5 Home and later screens   | **UI verifier**: an agent that runs the app and checks the screen  | The verifier pattern applied to UI instead of code.                                                                                                                                      |
 | ⬜     | Release v1.0.0              | **Headless agent in CI** reviewing PRs                             | Agents as part of the team's pipeline, not just the local session.                                                                                                                       |
@@ -52,6 +52,13 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 ## Lessons log
 
 Newest first. One line per issue: pattern, cost, verdict.
+
+- **F2 (#10):**
+  - `constitution-reviewer` (Sonnet) was tried first on a copy with three planted violations: float money in a form, a maximum calculated in a screen and a transaction in a repository. It found the three, and reported no violation on the real branch. About 115k tokens and 66 s for the real run. Worth it: its questions led to a missing test, a gap in R23 and one real bug.
+  - It has no Bash, so it cannot change anything. The price is that someone must give it the diff as a file, and it noticed that the file was already out of date.
+  - `/code-review medium` used about 152k tokens and 105 s and found two real bugs: the same one, an outdated maximum in the savings field, and a new savings % that was ignored if the phone's clock had been set back. Each got a failing test before its fix. The two reviewers overlap little, so both stay for features with screens and money rules.
+  - `rule-test-writer` wrote 78 tests in about 39k tokens and 57 s, while the main session wrote the use case tests. It raised three unclear cases; the literal reading was kept in all of them.
+  - Friction: the running session did not see the new agent for several minutes. It was run with `claude -p --agent constitution-reviewer` instead.
 
 - **F1 (#9):**
   - The research subagent used about 142k tokens and 139 s to answer seven questions for `/speckit-plan`. Worth it: it found two traps before any code existed (UTC dates give yesterday just after midnight; expo-sqlite transactions cannot be nested). Its main claims were checked against the installed source.

@@ -28,7 +28,7 @@ import {
 } from '@/domain/movementRules';
 import type { Category, IsoDate, Movement } from '@/domain/types';
 
-import { today } from './today';
+import { today } from '../shared/today';
 
 /** What can be edited: everything but the type (FR-009). */
 export interface MovementChanges {

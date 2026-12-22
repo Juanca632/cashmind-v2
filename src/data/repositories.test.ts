@@ -3,7 +3,12 @@
  */
 import type { Db } from './db';
 import { getCycleBySalary, insertCycle, listCycles, updateCycle } from './cycles';
-import { insertFixedExpense, listFixedExpenses, updateFixedExpense } from './fixedExpenses';
+import {
+  getFixedExpense,
+  insertFixedExpense,
+  listFixedExpenses,
+  updateFixedExpense,
+} from './fixedExpenses';
 import {
   deleteMovement,
   getMovement,
@@ -136,6 +141,12 @@ describe('fixed expenses', () => {
     expect(await listFixedExpenses(db)).toEqual([
       { ...rent, nextDate: '2027-01-05', active: false },
     ]);
+    expect(await getFixedExpense(db, rent.id)).toEqual({
+      ...rent,
+      nextDate: '2027-01-05',
+      active: false,
+    });
+    expect(await getFixedExpense(db, rent.id + 1)).toBeNull();
   });
 });
 

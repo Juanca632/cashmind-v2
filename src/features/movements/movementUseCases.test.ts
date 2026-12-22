@@ -17,7 +17,7 @@ import {
   removeMovement,
   type NewMovement,
 } from './movementUseCases';
-import { today } from './today';
+import { today } from '../shared/today';
 
 let db: Db;
 beforeEach(async () => {
