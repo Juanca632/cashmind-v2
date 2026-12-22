@@ -52,6 +52,12 @@ export async function updateFixedExpense(
   );
 }
 
+/** Active or cancelled; `null` when it does not exist. */
+export async function getFixedExpense(db: Db, id: number): Promise<FixedExpense | null> {
+  const row = await db.getFirstAsync<Row>(`${SELECT} WHERE id = ?`, id);
+  return row && toFixedExpense(row);
+}
+
 /** All fixed expenses, active and cancelled, by next payment date. */
 export async function listFixedExpenses(db: Db): Promise<FixedExpense[]> {
   const rows = await db.getAllAsync<Row>(`${SELECT} ORDER BY next_date, id`);

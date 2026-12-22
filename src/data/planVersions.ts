@@ -17,7 +17,7 @@ export async function insertPlanVersion(db: Db, plan: PlanVersionInput): Promise
   return (await db.getFirstAsync<PlanVersion>(`${SELECT} WHERE id = ?`, lastInsertRowId))!;
 }
 
-/** All versions, oldest first. */
+/** All versions, oldest first. By id: the phone's clock, and so `created_at`, can go back. */
 export function listPlanVersions(db: Db): Promise<PlanVersion[]> {
-  return db.getAllAsync<PlanVersion>(`${SELECT} ORDER BY created_at, id`);
+  return db.getAllAsync<PlanVersion>(`${SELECT} ORDER BY id`);
 }
