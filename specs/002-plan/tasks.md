@@ -58,7 +58,7 @@
 - [x] T021 Run `constitution-reviewer` and `/code-review medium` on the branch; each real bug gets a failing test before its fix
 - [x] T022 [P] Update src/features/README.md, src/domain/README.md and docs/agent-workflow.md (roadmap row and lessons log)
 - [x] T023 Run lint, typecheck, tests and `npx expo-doctor`, and bundle the app for Android
-- [ ] T024 Run quickstart.md on a phone (by the developer), including the navigation fixes pending from F1
+- [x] T024 Run quickstart.md on a phone (by the developer, 2026-12-22), including the navigation fixes pending from F1
 
 ## Dependencies
 
