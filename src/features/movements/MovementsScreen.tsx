@@ -10,9 +10,10 @@ import { formatEuros } from '@/domain/money';
 import type { Movement } from '@/domain/types';
 
 import { colors } from '../colors';
-import { CATEGORY_LABELS, KIND_LABELS } from './labels';
+import { CATEGORY_LABELS } from '../shared/labels';
+import { KIND_LABELS } from './labels';
 import { loadMovements } from './movementUseCases';
-import { formatDate } from './today';
+import { formatDate } from '../shared/today';
 
 type Data = Awaited<ReturnType<typeof loadMovements>>;
 
