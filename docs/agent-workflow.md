@@ -59,6 +59,8 @@ Newest first. One line per issue: pattern, cost, verdict.
   - Most of them had one cause, a common pocket, so the design changed instead of patching each case: money is now set aside for one payment of one fixed cost. The seven scenarios became tests that failed first.
   - `rule-test-writer` wrote 96 tests in about 81k tokens and 161 s. They followed the contract, so they had the same blind spot as the design: independent tests do not question the contract.
   - Twelve planted bugs were each caught by the tests.
+  - 623 green tests missed that on iOS the screens started under the header. A screenshot of the simulator showed it, as in F1: only the real app finds this kind of bug.
+  - A field reported as accepting one digit could not be reproduced, by a throwaway UI test in the simulator or by hand-made variants. Nothing was changed blindly: the outcome is a test that types key by key, checked against three planted bugs.
 
 - **F2 (#10):**
   - `constitution-reviewer` (Sonnet) was tried first on a copy with three planted violations: float money in a form, a maximum calculated in a screen and a transaction in a repository. It found the three, and reported no violation on the real branch. About 115k tokens and 66 s for the real run. Worth it: its questions led to a missing test, a gap in R23 and one real bug.

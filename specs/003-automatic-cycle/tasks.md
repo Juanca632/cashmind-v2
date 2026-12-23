@@ -77,7 +77,7 @@
 - [x] T026 Run `constitution-reviewer` and `/code-review high` on the branch; each real bug gets a failing test before its fix
 - [x] T027 [P] Update src/domain/README.md, src/data/README.md, src/features/README.md and docs/agent-workflow.md (roadmap row and lessons log)
 - [x] T028 Run lint, typecheck, tests and `npx expo-doctor`, and bundle the app for Android
-- [ ] T029 Run quickstart.md on a phone (by the developer)
+- [ ] T029 Run quickstart.md on a phone (by the developer). The developer has tested the app in the iOS simulator; the Android phone is still to do
 
 ## Dependencies
 

@@ -2,7 +2,7 @@
  * Automatic payments end to end: the real routes and real SQLite. Only the native pieces are
  * replaced: the database connection, the date dialog, Android's alert and the app state.
  */
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { Alert, AppState, type AlertButton, type AppStateStatus } from 'react-native';
@@ -284,5 +284,27 @@ describe('the salary and the plan', () => {
     await press('Save');
     expect(await screen.findByText('Set aside now: 700 €')).toBeTruthy();
     expect(alert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('typing numbers', () => {
+  it.each([
+    ['the savings %', '/plan', 'Savings %', '25', 'number-pad'],
+    ['a movement', '/movements/new', 'Amount', '12.50', 'decimal-pad'],
+    ['a fixed cost', '/plan/fixed/new', 'Amount', '12.50', 'decimal-pad'],
+    ['a payment', '/movements/payment/1', 'Amount', '12.50', 'decimal-pad'],
+  ])('%s keeps every key, in the same field', async (_what, url, label, text, keyboardType) => {
+    if (url.includes('payment')) await seedRent(inDays(-1));
+    await open(url);
+    const field = await screen.findByLabelText(label);
+    expect(field.props.keyboardType).toBe(keyboardType);
+    await fireEvent.changeText(field, '');
+
+    // One key at a time, always on the first field: a new one would lose the focus.
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await user.type(field, text);
+
+    expect(screen.getByLabelText(label).props.value).toBe(text);
+    expect(screen.getByLabelText(label)).toBe(field);
   });
 });
