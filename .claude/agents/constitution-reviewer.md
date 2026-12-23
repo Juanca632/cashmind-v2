@@ -33,7 +33,7 @@ Go through **every** point for **every** changed file. Do not stop at the first 
 4. **Examples are tests (III).** Every numeric example of the cited rules that this feature implements has a test with the rule's numbers. A changed rule is updated in `docs/business-rules.md` with its example.
 5. **Simple (IV).** No dependency, option, layer or parameter that nothing uses yet. Nothing from the spec's "Out of Scope".
 6. **Local and private (V).** No network and no `console.*` with financial data.
-7. **English (VII)** in code, comments, docs and app text. Android only (VI).
+7. **English (VII)** in code, comments, docs and app text. Android first; iOS only has to run (VI).
 8. **Transactions.** Only use cases open them, never a repository, and never nested.
 9. **The spec.** Each functional requirement (FR-xxx) is implemented and has a test. Say which one is not.
 

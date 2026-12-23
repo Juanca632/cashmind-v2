@@ -24,9 +24,9 @@ Build only what the current feature needs. No speculative abstractions, layers, 
 
 All financial data MUST stay on the device (SQLite). No backend, no bank connection, no accounts. Financial data MUST NOT be logged or sent over the network. Android's own backup of app data is allowed.
 
-### VI. Android Only
+### VI. Android First
 
-Android is the only target. iOS and web are out of scope.
+Android is the only release target, and features are designed for it. The app MUST also run on iOS, only so that the developer can test it on a Mac. Publishing on iOS and web are out of scope.
 
 ### VII. English in the Repository
 
@@ -51,4 +51,4 @@ All code, comments, docs, specs, commits, PRs and issues MUST be in English.
 
 This constitution takes precedence over other practices. Amending it requires the developer's approval and a version bump (MAJOR: a principle removed or redefined; MINOR: a principle or section added; PATCH: wording). `CLAUDE.md` and `AGENTS.md` hold runtime guidance for agents and MUST stay consistent with it.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-14
+**Version**: 2.0.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-23

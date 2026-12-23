@@ -3,11 +3,14 @@
     "name": "CashMind",
     "slug": "cashmind-v2",
     "version": "1.0.0",
-    "platforms": ["android"],
+    "platforms": ["android", "ios"],
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "cashmind",
     "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "dev.juanca632.cashmind"
+    },
     "android": {
       "package": "dev.juanca632.cashmind",
       "adaptiveIcon": {
