@@ -174,7 +174,7 @@ The trip is over, so I close "Travel" and it no longer gets in the way.
 These gaps are not covered by `docs/business-rules.md` and are added to it, with their examples, in the same PR:
 
 - **R10**: closing a savings pocket sends its money to the free balance, which counts as taking out savings (settles the open question); a closed pocket can be reopened.
-- **R11**: I cannot move more than the free balance into a pocket. "Done for this cycle" can be undone during its cycle, and taking out savings after it creates no pending savings.
+- **R11**: only the net of the cycle counts, so taking out old savings cancels what I saved in it, up to the goal. I cannot move more than the free balance into a pocket. "Done for this cycle" can be undone during its cycle, and taking out savings after it creates no pending savings.
 - **R26**: an expense paid from a savings pocket cannot be higher than what it holds. It is not split, unlike a budget or a fixed cost (R16, R17).
 - **D3**: a correction cannot leave a savings pocket below 0.
 

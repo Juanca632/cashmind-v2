@@ -76,7 +76,7 @@
 - [x] T025 Run `constitution-reviewer` and `/code-review high` on the branch; each real bug gets a failing test before its fix
 - [x] T026 [P] Update README.md if it lists features, src/domain/README.md, src/data/README.md, src/features/README.md and docs/agent-workflow.md (lessons log)
 - [x] T027 Run lint, typecheck, tests and `npx expo-doctor`, bundle the app for Android and iOS, and look at the new screens in the simulator that is already open
-- [ ] T028 Run quickstart.md on the phone or the simulator (by the developer)
+- [x] T028 Run quickstart.md on the phone or the simulator (by the developer). The developer ran the checks and reported them all as passed on 2026-12-24
 
 ## Dependencies
 

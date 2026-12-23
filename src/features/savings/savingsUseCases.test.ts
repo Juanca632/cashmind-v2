@@ -201,6 +201,19 @@ describe('US2: taking money back, and correcting', () => {
     expect(await pending()).toBe(40000);
   });
 
+  it('R11: 400 € saved, and then 600 € of previous cycles taken out → 400 € pending', async () => {
+    await baseExample('2026-11-01');
+    const [livret, travel] = [await pocket('Livret A'), await pocket('Travel')];
+    await move(livret, 'in', 60000, '2026-11-05');
+    await record('salary', 200000, '2026-12-01');
+    await move(travel, 'in', 40000);
+    expect(await pending()).toBe(0);
+
+    await move(livret, 'out', 60000);
+
+    expect(await pending()).toBe(40000);
+  });
+
   it('FR-006: 150 € out of a pocket with 100 € is not saved', async () => {
     await baseExample();
     const livret = await pocket('Livret A');
