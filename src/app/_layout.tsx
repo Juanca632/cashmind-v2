@@ -13,7 +13,8 @@ export default function RootLayout() {
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
       <StatusBar style="dark" />
       <AutomaticPayments>
-        <Stack>
+        {/* On iOS, screens would start under the header. */}
+        <Stack screenOptions={{ headerTransparent: false }}>
           <Stack.Screen name="index" options={{ title: 'CashMind' }} />
           <Stack.Screen
             name="movements/new"
