@@ -5,13 +5,16 @@ import { listCycles } from '@/data/cycles';
 import type { Db } from '@/data/db';
 import { getMovement, insertMovement, listMovements } from '@/data/movements';
 import { insertPlanVersion } from '@/data/planVersions';
-import { getFixedPocket } from '@/data/pockets';
+import { closePocket, getFixedPocket, insertPocket } from '@/data/pockets';
 import { createMigratedDb } from '@/data/testing/nodeDb';
-import { addDays } from '@/domain/dates';
+import { freeBalance, pocketBalance } from '@/domain/balances';
+import { addDays, EARLIEST_DATE } from '@/domain/dates';
 
 import {
   editMovement,
+  findProblem,
   loadMovements,
+  newDraft,
   previewChange,
   recordMovement,
   removeMovement,
@@ -39,14 +42,29 @@ async function record(
   return Math.max(...(await listMovements(db)).map((m) => m.id));
 }
 
+/** A savings pocket that already holds money (R18: an opening balance is not income). */
+async function savingsPocket(name: string, amountCents: number) {
+  const createdAt = '2026-11-01T10:00:00.000Z';
+  const pocket = await insertPocket(db, { name, type: 'savings', createdAt });
+  const opening = { kind: 'opening', date: '2026-11-01' } as const;
+  await insertMovement(db, { ...opening, amountCents, toPocketId: pocket.id });
+  return pocket;
+}
+
 const balance = async () => (await loadMovements(db)).balanceCents;
+
+/** The stored movement with some changes, as the form sends it. */
+async function changed(id: number, changes: Partial<NewMovement>) {
+  const { amountCents, date, category, note } = (await getMovement(db, id))!;
+  return { amountCents, date, category, note, ...changes };
+}
 
 /** Everything stored, to check that nothing changed. */
 const snapshot = async () => [await listMovements(db), await listCycles(db)];
 
 describe('record and load', () => {
   it('starts empty, with a balance of 0', async () => {
-    expect(await loadMovements(db)).toEqual({ rows: [], names: new Map(), balanceCents: 0 });
+    expect(await loadMovements(db)).toMatchObject({ rows: [], balanceCents: 0, savings: null });
   });
 
   it('R1: salary 2,000 € → expense 30 € → balance 1,970 €', async () => {
@@ -145,19 +163,14 @@ describe('edit and delete', () => {
     return { oldSalary, oldExpense, salary, expense };
   }
 
-  /** The stored movement with some changes, as the form sends it. */
-  async function changed(id: number, changes: Partial<NewMovement>) {
-    const { amountCents, date, category, note } = (await getMovement(db, id))!;
-    return { amountCents, date, category, note, ...changes };
-  }
-
   it('R27: an expense of 50 € in a previous cycle changed to 15 € → +35 €', async () => {
     const { oldExpense } = await twoCycles();
     const changes = await changed(oldExpense, { amountCents: 1500 });
     const before = await balance();
     const stored = await snapshot();
 
-    expect(await previewChange(db, oldExpense, changes)).toEqual({
+    expect(await previewChange(db, oldExpense, changes)).toMatchObject({
+      problem: null,
       previousCycle: true,
       effectCents: 3500,
       deletesCycle: false,
@@ -175,7 +188,8 @@ describe('edit and delete', () => {
     const { oldExpense } = await twoCycles();
     const before = await balance();
 
-    expect(await previewChange(db, oldExpense, null)).toEqual({
+    expect(await previewChange(db, oldExpense, null)).toMatchObject({
+      problem: null,
       previousCycle: true,
       effectCents: 5000,
       deletesCycle: false,
@@ -230,16 +244,11 @@ describe('edit and delete', () => {
   });
 
   it('keeps the pocket of the movement', async () => {
-    const pocket = await getFixedPocket(db);
-    const { id } = await insertMovement(db, {
-      date: '2026-11-05',
-      kind: 'expense',
-      amountCents: 70000,
-      category: 'housing',
-      fromPocketId: pocket.id,
-    });
+    const pocket = await savingsPocket('Travel', 70000);
+    const id = await record('expense', 70000, '2026-11-05', { fromPocketId: pocket.id });
 
-    await editMovement(db, id, await changed(id, { amountCents: 60000 }));
+    const { fromPocketId: _unchanged, ...changes } = await changed(id, { amountCents: 60000 });
+    await editMovement(db, id, changes);
 
     expect(await getMovement(db, id)).toMatchObject({
       amountCents: 60000,
@@ -432,5 +441,99 @@ describe('a salary with fixed costs', () => {
     expect([...results]).toEqual([
       JSON.stringify({ total: 440000, free: 330000, setAside: 110000 }),
     ]);
+  });
+});
+
+describe('paying from a savings pocket (R26)', () => {
+  const held = async (id: number) => pocketBalance(await listMovements(db), id, EARLIEST_DATE);
+  const free = async () => freeBalance(await listMovements(db), EARLIEST_DATE);
+
+  beforeEach(async () => {
+    await insertPlanVersion(db, { savingsPercent: 20, createdAt: '2026-11-01T10:00:00.000Z' });
+    await record('salary', 200000, '2026-11-25');
+  });
+
+  it('Travel 600 € → flight 450 € → Travel 150 €; free balance and pending do not change', async () => {
+    const travel = await savingsPocket('Travel', 60000);
+
+    await record('expense', 45000, '2026-11-26', { fromPocketId: travel.id });
+
+    expect(await held(travel.id)).toBe(15000);
+    expect(await free()).toBe(200000);
+    expect((await loadMovements(db)).savings).toMatchObject({ savedCents: 0, pendingCents: 40000 });
+    expect(await balance()).toBe(215000);
+  });
+
+  it('a flight of 650 € is not saved, and says that Travel holds 600 €', async () => {
+    const travel = await savingsPocket('Travel', 60000);
+    const stored = await snapshot();
+    const input = { ...expense(65000), fromPocketId: travel.id };
+
+    expect(await findProblem(db, newDraft(input))).toMatchObject({
+      type: 'short',
+      availableCents: 60000,
+    });
+    await expect(recordMovement(db, input)).rejects.toThrow('cannot be saved');
+    expect(await snapshot()).toEqual(stored);
+  });
+
+  it('an expense changes its place: the money goes back to one and comes out of the other', async () => {
+    const travel = await savingsPocket('Travel', 60000);
+    const id = await record('expense', 45000, '2026-11-26');
+    expect(await free()).toBe(155000);
+
+    await editMovement(db, id, await changed(id, { fromPocketId: travel.id }));
+    expect([await free(), await held(travel.id)]).toEqual([200000, 15000]);
+
+    await editMovement(db, id, await changed(id, { fromPocketId: null }));
+    expect([await free(), await held(travel.id)]).toEqual([155000, 60000]);
+  });
+
+  it('deleting the expense gives the money back to its pocket', async () => {
+    const travel = await savingsPocket('Travel', 60000);
+    const id = await record('expense', 45000, '2026-11-26', { fromPocketId: travel.id });
+
+    await removeMovement(db, id);
+
+    expect([await free(), await held(travel.id)]).toEqual([200000, 60000]);
+  });
+
+  it('R10: with the pocket closed, only the note and the category can change', async () => {
+    const travel = await savingsPocket('Travel', 60000);
+    const id = await record('expense', 60000, '2026-11-26', { fromPocketId: travel.id });
+    await closePocket(db, travel.id, '2026-11-27T10:00:00.000Z');
+    const closed = { type: 'closed', pocketId: travel.id };
+
+    const cheaper = await changed(id, { amountCents: 100 });
+    expect((await previewChange(db, id, cheaper)).problem).toEqual(closed);
+    await expect(editMovement(db, id, cheaper)).rejects.toThrow('cannot be saved');
+    expect((await previewChange(db, id, null)).problem).toEqual(closed);
+    await expect(removeMovement(db, id)).rejects.toThrow('cannot be saved');
+
+    await editMovement(db, id, await changed(id, { note: 'To Rome', category: 'leisure' }));
+    expect(await getMovement(db, id)).toMatchObject({ note: 'To Rome', category: 'leisure' });
+  });
+
+  it('only an expense, and only from a savings pocket', async () => {
+    const travel = await savingsPocket('Travel', 60000);
+    const fixed = await getFixedPocket(db);
+    const stored = await snapshot();
+    const income = { kind: 'other_income', category: null } as const;
+
+    await expect(
+      recordMovement(db, { ...expense(1), ...income, fromPocketId: travel.id }),
+    ).rejects.toThrow('cannot be paid from');
+    await expect(recordMovement(db, { ...expense(1), fromPocketId: fixed.id })).rejects.toThrow(
+      'cannot be paid from',
+    );
+    expect(await snapshot()).toEqual(stored);
+  });
+
+  const expense = (amountCents: number): NewMovement => ({
+    kind: 'expense',
+    amountCents,
+    date: '2026-11-26',
+    category: 'transport',
+    note: null,
   });
 });

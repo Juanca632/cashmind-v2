@@ -37,6 +37,20 @@ export default function RootLayout() {
             name="plan/fixed/[id]"
             options={{ title: 'Edit fixed cost', presentation: 'modal' }}
           />
+          <Stack.Screen name="savings/index" options={{ title: 'Savings' }} />
+          <Stack.Screen
+            name="savings/new"
+            options={{ title: 'New pocket', presentation: 'modal' }}
+          />
+          <Stack.Screen name="savings/[id]/index" options={{ title: 'Pocket' }} />
+          <Stack.Screen
+            name="savings/[id]/edit"
+            options={{ title: 'Rename pocket', presentation: 'modal' }}
+          />
+          <Stack.Screen
+            name="savings/[id]/move"
+            options={{ title: 'Move money', presentation: 'modal' }}
+          />
         </Stack>
       </AutomaticPayments>
     </SQLiteProvider>

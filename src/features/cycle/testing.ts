@@ -4,7 +4,7 @@ import type { Db } from '@/data/db';
 import { listFixedExpenses } from '@/data/fixedExpenses';
 import { listFixedPayments } from '@/data/fixedPayments';
 import { listMovements } from '@/data/movements';
-import { getFixedPocket } from '@/data/pockets';
+import { getFixedPocket, listPockets } from '@/data/pockets';
 import { freeBalance, pocketBalance, totalBalance } from '@/domain/balances';
 import { EARLIEST_DATE } from '@/domain/dates';
 
@@ -27,14 +27,21 @@ export function setToday(date: string): void {
   });
 }
 
-/** The balances, after checking the golden rule (R9) and that the pocket is not negative. */
+/** The balances, after checking the golden rule (R9) and that no pocket is negative. */
 export async function balances(db: Db) {
   const movements = await listMovements(db);
   const total = totalBalance(movements, EARLIEST_DATE);
   const free = freeBalance(movements, EARLIEST_DATE);
   const setAside = pocketBalance(movements, (await getFixedPocket(db)).id, EARLIEST_DATE);
-  if (total !== free + setAside) throw new Error(`R9: ${total} ≠ ${free} + ${setAside}`);
-  if (setAside < 0) throw new Error(`The pocket is negative: ${setAside}`);
+  let saved = 0;
+  for (const { id, name, type } of await listPockets(db)) {
+    const held = pocketBalance(movements, id, EARLIEST_DATE);
+    if (held < 0) throw new Error(`The pocket ${name} is negative: ${held}`);
+    if (type !== 'fixed') saved += held;
+  }
+  if (total !== free + setAside + saved) {
+    throw new Error(`R9: ${total} ≠ ${free} + ${setAside} + ${saved}`);
+  }
   return { total, free, setAside };
 }
 

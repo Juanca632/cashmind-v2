@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { totalBalance } from '@/domain/balances';
 import { EARLIEST_DATE } from '@/domain/dates';
 import { paymentExpense } from '@/domain/fixedPayments';
+import { useDb } from '@/data/useDb';
 import { formatEuros } from '@/domain/money';
 import type { ListRow } from '@/domain/movementList';
 import type { FixedPayment, Movement } from '@/domain/types';
@@ -13,8 +14,10 @@ import { colors } from '../colors';
 import { useLoaded } from '../cycle/useLoaded';
 import { CATEGORY_LABELS } from '../shared/labels';
 import { formatDate } from '../shared/today';
+import { useFormAction } from '../shared/useFormAction';
+import { setSavingsDone } from '../savings/savingsUseCases';
 import { KIND_LABELS } from './labels';
-import { loadMovements } from './movementUseCases';
+import { loadMovements, type MovementsData } from './movementUseCases';
 
 /**
  * The total balance and every movement, most recent first.
@@ -22,7 +25,7 @@ import { loadMovements } from './movementUseCases';
  */
 export function MovementsScreen() {
   const insets = useSafeAreaInsets();
-  const { data } = useLoaded(loadMovements);
+  const { data, reload } = useLoaded(loadMovements);
 
   if (!data) return null;
 
@@ -31,18 +34,18 @@ export function MovementsScreen() {
       <View style={styles.header}>
         <Text style={styles.balanceLabel}>Balance</Text>
         <Text style={styles.balance}>{formatEuros(data.balanceCents)}</Text>
-        <Pressable
-          accessibilityRole="button"
-          style={styles.plan}
-          onPress={() => router.navigate('/plan')}
-        >
-          <Text style={styles.planText}>Plan</Text>
-        </Pressable>
+        <View style={styles.links}>
+          <HeaderLink title="Plan" onPress={() => router.navigate('/plan')} />
+          <HeaderLink title="Savings" onPress={() => router.navigate('/savings')} />
+        </View>
       </View>
+      {data.savings && data.savings.pendingCents > 0 ? (
+        <SavingsReminder pendingCents={data.savings.pendingCents} onDone={reload} />
+      ) : null}
       <FlatList
         data={data.rows}
         keyExtractor={rowKey}
-        renderItem={({ item }) => <Row row={item} names={data.names} />}
+        renderItem={({ item }) => <Row row={item} data={data} />}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <Text style={styles.empty}>No movements yet. Record your first one.</Text>
@@ -61,6 +64,47 @@ export function MovementsScreen() {
   );
 }
 
+function HeaderLink({ title, onPress }: { title: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" style={styles.link} onPress={onPress}>
+      <Text style={styles.linkText}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** R11: while something is pending, the app reminds me. */
+function SavingsReminder({
+  pendingCents,
+  onDone,
+}: {
+  pendingCents: number;
+  onDone: () => Promise<unknown>;
+}) {
+  const db = useDb();
+  // The screen stays open, so the action never asks to close it.
+  const { busy, run } = useFormAction(() => {});
+
+  async function done(): Promise<boolean> {
+    await setSavingsDone(db, true);
+    await onDone();
+    return false;
+  }
+
+  return (
+    <View style={styles.reminder}>
+      <Text style={styles.title}>{formatEuros(pendingCents)} still to save this cycle</Text>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        style={styles.link}
+        onPress={() => run(done)}
+      >
+        <Text style={styles.linkText}>Done for this cycle</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function rowKey(row: ListRow): string {
   switch (row.type) {
     case 'movement':
@@ -72,12 +116,16 @@ function rowKey(row: ListRow): string {
   }
 }
 
-function Row({ row, names }: { row: ListRow; names: Map<number, string> }) {
+function Row({ row, data }: { row: ListRow; data: MovementsData }) {
   switch (row.type) {
     case 'movement':
-      return <MovementRow movement={row.movement} />;
+      return row.movement.kind === 'transfer' ? (
+        <MoveRow movement={row.movement} names={data.pocketNames} />
+      ) : (
+        <MovementRow movement={row.movement} names={data.pocketNames} />
+      );
     case 'payment':
-      return <PaymentRow payment={row.payment} name={names.get(row.payment.fixedExpenseId)} />;
+      return <PaymentRow payment={row.payment} name={data.names.get(row.payment.fixedExpenseId)} />;
     case 'setAside':
       // It follows its salary, so it does not open anything (FR-013).
       return (
@@ -92,13 +140,46 @@ function Row({ row, names }: { row: ListRow; names: Map<number, string> }) {
   }
 }
 
-function MovementRow({ movement }: { movement: Movement }) {
-  const { id, kind, category } = movement;
+const openMovement = (id: number) =>
+  router.navigate({ pathname: '/movements/[id]', params: { id: String(id) } });
+
+interface MovementRowProps {
+  movement: Movement;
+  /** The name of each pocket. */
+  names: Map<number, string>;
+}
+
+/** R11: money moved to or from savings. Without a sign, because the balance does not change. */
+function MoveRow({ movement, names }: MovementRowProps) {
+  const { id, amountCents, fromPocketId, toPocketId, note, date } = movement;
+  return (
+    <Pressable accessibilityRole="button" style={styles.row} onPress={() => openMovement(id)}>
+      <View style={styles.rowText}>
+        <Text style={styles.title}>
+          {toPocketId === null
+            ? `Taken from ${names.get(fromPocketId!)}`
+            : `Moved to ${names.get(toPocketId)}`}
+        </Text>
+        {note ? (
+          <Text style={styles.detail} numberOfLines={1}>
+            {note}
+          </Text>
+        ) : null}
+        <Text style={styles.detail}>{formatDate(date)}</Text>
+      </View>
+      <Text style={[styles.amount, styles.setAside]}>{formatEuros(amountCents)}</Text>
+    </Pressable>
+  );
+}
+
+function MovementRow({ movement, names }: MovementRowProps) {
+  const { id, kind, category, fromPocketId } = movement;
   return (
     <PressableRow
       title={category ? `${KIND_LABELS[kind]} · ${CATEGORY_LABELS[category]}` : KIND_LABELS[kind]}
+      subtitle={fromPocketId === null ? undefined : `Paid from ${names.get(fromPocketId)}`}
       movement={movement}
-      onPress={() => router.navigate({ pathname: '/movements/[id]', params: { id: String(id) } })}
+      onPress={() => openMovement(id)}
     />
   );
 }
@@ -155,8 +236,10 @@ const styles = StyleSheet.create({
   header: { padding: 24, alignItems: 'center', backgroundColor: colors.surface },
   balanceLabel: { fontSize: 16, color: colors.textMuted },
   balance: { fontSize: 40, fontWeight: 'bold', color: colors.text },
-  plan: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 24 },
-  planText: { fontSize: 16, fontWeight: '600', color: colors.primary },
+  links: { flexDirection: 'row' },
+  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 24 },
+  reminder: { paddingTop: 12, alignItems: 'center' },
+  linkText: { fontSize: 16, fontWeight: '600', color: colors.primary },
   list: { paddingHorizontal: 16 },
   empty: { paddingVertical: 48, textAlign: 'center', fontSize: 16, color: colors.textMuted },
   row: {

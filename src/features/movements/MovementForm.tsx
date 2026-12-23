@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text } from 'react-native';
 
+import { listPockets } from '@/data/pockets';
 import { useDb } from '@/data/useDb';
 import { centsToInput, parseEuros } from '@/domain/money';
 import {
@@ -10,9 +11,17 @@ import {
   type MovementErrors,
   type RecordableKind,
 } from '@/domain/movementRules';
-import { CATEGORIES, type Category, type Movement, type MovementKind } from '@/domain/types';
+import { payingPockets } from '@/domain/savings';
+import {
+  CATEGORIES,
+  type Category,
+  type Movement,
+  type MovementKind,
+  type Pocket,
+} from '@/domain/types';
 
 import { colors } from '../colors';
+import { problemText } from '../savings/problemText';
 import { confirm } from '../shared/confirm';
 import {
   DateField,
@@ -27,7 +36,14 @@ import { effectText } from '../shared/preview';
 import { today } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
 import { KIND_LABELS } from './labels';
-import { editMovement, previewChange, recordMovement, removeMovement } from './movementUseCases';
+import {
+  editMovement,
+  findProblem,
+  newDraft,
+  previewChange,
+  recordMovement,
+  removeMovement,
+} from './movementUseCases';
 
 interface Props {
   /** The movement to edit; without it, the form records a new one. */
@@ -35,6 +51,9 @@ interface Props {
   /** Called after saving or deleting. */
   onDone: () => void;
 }
+
+/** The option of "Paid from" that is not a pocket. */
+const FREE = 'free';
 
 export function MovementForm({ movement, onDone }: Props) {
   const db = useDb();
@@ -45,19 +64,51 @@ export function MovementForm({ movement, onDone }: Props) {
   const [date, setDate] = useState(movement?.date ?? today());
   const [pickedCategory, setPickedCategory] = useState<Category | null>(movement?.category ?? null);
   const [note, setNote] = useState(movement?.note ?? '');
+  const [fromPocketId, setFromPocketId] = useState(movement?.fromPocketId ?? null);
+  const [pockets, setPockets] = useState<Pocket[]>([]);
   const [errors, setErrors] = useState<MovementErrors>({});
+  /** Why the money cannot come out of the chosen pocket (R26). */
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listPockets(db).then(
+      (found) => active && setPockets(found),
+      // Without pockets, the form still records from the free balance.
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [db]);
 
   const kind: MovementKind = movement?.kind ?? newKind;
   const category = needsCategory(kind) ? pickedCategory : null;
+  const names = new Map(pockets.map(({ id, name }) => [id, name]));
+  /** Open savings pockets, and the one that already pays this expense. */
+  const paying = payingPockets(pockets, movement?.fromPocketId ?? null);
 
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
     const found = validateMovement({ kind, amountCents, date, category }, today());
     setErrors(found);
+    setProblem(null);
     if (amountCents === null || Object.keys(found).length > 0) return false;
 
-    const changes = { amountCents, date, category, note };
+    const changes = {
+      amountCents,
+      date,
+      category,
+      note,
+      fromPocketId: kind === 'expense' ? fromPocketId : null,
+    };
     if (!movement) {
+      const draft = newDraft({ kind: newKind, ...changes });
+      const cannot = await findProblem(db, draft);
+      if (cannot) {
+        setProblem(problemText(cannot, draft, names));
+        return false;
+      }
       const { salaryCoversFixedCosts } = await recordMovement(db, { kind: newKind, ...changes });
       if (!salaryCoversFixedCosts) {
         Alert.alert(
@@ -68,6 +119,10 @@ export function MovementForm({ movement, onDone }: Props) {
       return true;
     }
     const preview = await previewChange(db, movement.id, changes);
+    if (preview.problem) {
+      setProblem(problemText(preview.problem, { ...movement, ...changes }, names));
+      return false;
+    }
     if (preview.previousCycle) {
       const accepted = await confirm({
         title: 'Change a previous cycle?',
@@ -82,6 +137,10 @@ export function MovementForm({ movement, onDone }: Props) {
 
   async function remove(id: number): Promise<boolean> {
     const preview = await previewChange(db, id, null);
+    if (preview.problem) {
+      Alert.alert('This movement cannot be deleted', problemText(preview.problem, null, names));
+      return false;
+    }
     const message = [
       preview.deletesCycle && 'The cycle this salary started is deleted too.',
       preview.previousCycle && effectText(preview),
@@ -130,6 +189,19 @@ export function MovementForm({ movement, onDone }: Props) {
           selected={pickedCategory}
           onSelect={setPickedCategory}
           error={errors.category && 'Choose a category.'}
+        />
+      ) : null}
+      {kind === 'expense' && paying.length > 0 ? (
+        <Options
+          label="Paid from"
+          options={[FREE, ...paying.map(({ id }) => String(id))]}
+          labels={{
+            [FREE]: 'Free balance',
+            ...Object.fromEntries(paying.map(({ id, name }) => [String(id), name])),
+          }}
+          selected={fromPocketId === null ? FREE : String(fromPocketId)}
+          onSelect={(option) => setFromPocketId(option === FREE ? null : Number(option))}
+          error={problem ?? undefined}
         />
       ) : null}
       <DateField

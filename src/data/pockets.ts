@@ -13,7 +13,11 @@ export async function insertPocket(db: Db, pocket: PocketInput): Promise<Pocket>
     pocket.type,
     pocket.createdAt,
   );
-  return (await db.getFirstAsync<Pocket>(`${SELECT} WHERE id = ?`, lastInsertRowId))!;
+  return (await getPocket(db, lastInsertRowId))!;
+}
+
+export function getPocket(db: Db, id: number): Promise<Pocket | null> {
+  return db.getFirstAsync<Pocket>(`${SELECT} WHERE id = ?`, id);
 }
 
 /** All pockets, open and closed, in creation order. */
@@ -34,4 +38,8 @@ export async function renamePocket(db: Db, id: number, name: string): Promise<vo
 
 export async function closePocket(db: Db, id: number, closedAt: IsoDateTime): Promise<void> {
   await db.runAsync('UPDATE pockets SET closed_at = ? WHERE id = ?', closedAt, id);
+}
+
+export async function reopenPocket(db: Db, id: number): Promise<void> {
+  await db.runAsync('UPDATE pockets SET closed_at = NULL WHERE id = ?', id);
 }
