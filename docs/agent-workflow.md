@@ -44,7 +44,7 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 | ✅     | #7 and #8 (domain)          | **Parallel agents in worktrees**, each with `rule-test-writer`     | Two independent modules, so this is genuine parallelism. Practises orchestration: split, launch, merge, resolve.                                                                         |
 | ✅     | F1 Movements                | **Spec Kit + agents**: research subagent during `/speckit-plan`    | The first spec-driven feature. Agents feed the plan; the developer approves it before any code.                                                                                          |
 | ✅     | F2 Plan                     | **Custom reviewer: `constitution-reviewer`** (read-only)           | A verifier that checks this repo's own principles: cents, pure `domain/`, every example is a test, no money math in screens.                                                             |
-| ⬜     | When a check repeats        | **Hooks** (e.g. run lint or tests at the end of a session)         | Automate only what has been done by hand 2–3 times.                                                                                                                                      |
+| ✅     | F3 Automatic cycle          | **Hook** before each commit of Claude: lint, typecheck and tests   | Automate only what has been done by hand 2–3 times; these ran by hand in F1 and F2. Wrong for slow checks or for judgement.                                                              |
 | ⬜     | F5 Home and later screens   | **UI verifier**: an agent that runs the app and checks the screen  | The verifier pattern applied to UI instead of code.                                                                                                                                      |
 | ⬜     | Release v1.0.0              | **Headless agent in CI** reviewing PRs                             | Agents as part of the team's pipeline, not just the local session.                                                                                                                       |
 | ⬜     | End of each phase           | **Retrospective**: lessons log, then `claude-starter-pack`         | Turns what worked into reusable, portable tooling.                                                                                                                                       |
@@ -52,6 +52,13 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 ## Lessons log
 
 Newest first. One line per issue: pattern, cost, verdict.
+
+- **F3 (#11):**
+  - The commit hook takes about 4 s, because the three checks run at the same time. Its first real run was a mistake: the `if` filter is approximate and also ran it on a long script that was not a commit, which it blocked. The script now reads the command itself.
+  - `/code-review high` (about 224k tokens, 291 s) found seven real problems and reproduced each one. `constitution-reviewer` (about 216k tokens, 142 s) found the main one on its own: a payment could use the money of another fixed cost. 623 green tests had missed it, because the examples of the gym had no other fixed cost in the pocket.
+  - Most of them had one cause, a common pocket, so the design changed instead of patching each case: money is now set aside for one payment of one fixed cost. The seven scenarios became tests that failed first.
+  - `rule-test-writer` wrote 96 tests in about 81k tokens and 161 s. They followed the contract, so they had the same blind spot as the design: independent tests do not question the contract.
+  - Twelve planted bugs were each caught by the tests.
 
 - **F2 (#10):**
   - `constitution-reviewer` (Sonnet) was tried first on a copy with three planted violations: float money in a form, a maximum calculated in a screen and a transaction in a repository. It found the three, and reported no violation on the real branch. About 115k tokens and 66 s for the real run. Worth it: its questions led to a missing test, a gap in R23 and one real bug.
