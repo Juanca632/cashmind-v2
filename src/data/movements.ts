@@ -9,7 +9,7 @@ export type MovementInput = Pick<Movement, 'date' | 'kind' | 'amountCents'> &
 const SELECT = `
   SELECT id, date, kind, amount_cents AS amountCents, from_pocket_id AS fromPocketId,
          to_pocket_id AS toPocketId, category, note, fixed_expense_id AS fixedExpenseId,
-         cycle_id AS cycleId
+         fixed_payment_id AS fixedPaymentId, cycle_id AS cycleId
   FROM movements`;
 
 function values(m: MovementInput) {
@@ -22,6 +22,7 @@ function values(m: MovementInput) {
     m.category ?? null,
     m.note ?? null,
     m.fixedExpenseId ?? null,
+    m.fixedPaymentId ?? null,
     m.cycleId ?? null,
   ];
 }
@@ -29,8 +30,8 @@ function values(m: MovementInput) {
 export async function insertMovement(db: Db, movement: MovementInput): Promise<Movement> {
   const { lastInsertRowId } = await db.runAsync(
     `INSERT INTO movements (date, kind, amount_cents, from_pocket_id, to_pocket_id, category,
-                            note, fixed_expense_id, cycle_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                            note, fixed_expense_id, fixed_payment_id, cycle_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ...values(movement),
   );
   return (await getMovement(db, lastInsertRowId))!;
@@ -41,7 +42,8 @@ export async function updateMovement(db: Db, id: number, movement: MovementInput
   await db.runAsync(
     `UPDATE movements
      SET date = ?, kind = ?, amount_cents = ?, from_pocket_id = ?, to_pocket_id = ?,
-         category = ?, note = ?, fixed_expense_id = ?, cycle_id = ?
+         category = ?, note = ?, fixed_expense_id = ?, fixed_payment_id = ?,
+         cycle_id = ?
      WHERE id = ?`,
     ...values(movement),
     id,

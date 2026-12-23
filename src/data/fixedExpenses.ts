@@ -7,7 +7,8 @@ export type FixedExpenseInput = Omit<FixedExpense, 'id'>;
 type Row = Omit<FixedExpense, 'active'> & { active: number };
 
 const SELECT = `
-  SELECT id, name, amount_cents AS amountCents, frequency, next_date AS nextDate, category, active
+  SELECT id, name, amount_cents AS amountCents, frequency, next_date AS nextDate,
+         payment_day AS paymentDay, category, active
   FROM fixed_expenses`;
 
 const toFixedExpense = ({ active, ...rest }: Row): FixedExpense => ({
@@ -20,12 +21,13 @@ export async function insertFixedExpense(
   expense: FixedExpenseInput,
 ): Promise<FixedExpense> {
   const { lastInsertRowId } = await db.runAsync(
-    `INSERT INTO fixed_expenses (name, amount_cents, frequency, next_date, category, active)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO fixed_expenses (name, amount_cents, frequency, next_date, payment_day, category, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     expense.name,
     expense.amountCents,
     expense.frequency,
     expense.nextDate,
+    expense.paymentDay,
     expense.category,
     expense.active ? 1 : 0,
   );
@@ -40,12 +42,14 @@ export async function updateFixedExpense(
 ): Promise<void> {
   await db.runAsync(
     `UPDATE fixed_expenses
-     SET name = ?, amount_cents = ?, frequency = ?, next_date = ?, category = ?, active = ?
+     SET name = ?, amount_cents = ?, frequency = ?, next_date = ?, payment_day = ?,
+         category = ?, active = ?
      WHERE id = ?`,
     expense.name,
     expense.amountCents,
     expense.frequency,
     expense.nextDate,
+    expense.paymentDay,
     expense.category,
     expense.active ? 1 : 0,
     id,

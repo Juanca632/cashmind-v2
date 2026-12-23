@@ -1,0 +1,56 @@
+/** The rows of the list of movements: what the user did, not how the money was split (D3). */
+import type { FixedPayment, IsoDate, Movement } from './types';
+
+export type ListRow =
+  | { type: 'movement'; movement: Movement }
+  /** One row per payment, with its full amount, wherever its money came from. */
+  | { type: 'payment'; payment: FixedPayment }
+  /** R4: everything a salary set aside, together. */
+  | { type: 'setAside'; cycleId: number; date: IsoDate; amountCents: number };
+
+/**
+ * The rows, most recent date first.
+ * - The movements of a payment (`fixedPaymentId`) become its single row, on the payment's date.
+ *   Deleted payments (amount 0) are left out.
+ * - The movements created by a cycle (`cycleId`) become one row with their total.
+ * - On the same date: payments first, then movements by id (highest first), then money set aside.
+ *   Payments go by id, and money set aside by cycle, highest first.
+ */
+export function movementRows(
+  movements: readonly Movement[],
+  payments: readonly FixedPayment[],
+): ListRow[] {
+  const rows: ListRow[] = payments
+    .filter((payment) => payment.amountCents > 0)
+    .map((payment) => ({ type: 'payment', payment }));
+
+  const setAside = new Map<number, Extract<ListRow, { type: 'setAside' }>>();
+  for (const movement of movements) {
+    const { fixedPaymentId, cycleId, date, amountCents } = movement;
+    if (fixedPaymentId !== null) continue;
+    if (cycleId === null) {
+      rows.push({ type: 'movement', movement });
+      continue;
+    }
+    const row = setAside.get(cycleId) ?? { type: 'setAside', cycleId, date, amountCents: 0 };
+    setAside.set(cycleId, { ...row, amountCents: row.amountCents + amountCents });
+  }
+  rows.push(...setAside.values());
+
+  return rows.sort((a, b) => {
+    const [x, y] = [sortKey(a), sortKey(b)];
+    if (x.date !== y.date) return x.date > y.date ? -1 : 1;
+    return x.group - y.group || y.id - x.id;
+  });
+}
+
+function sortKey(row: ListRow): { date: IsoDate; group: number; id: number } {
+  switch (row.type) {
+    case 'payment':
+      return { date: row.payment.date, group: 0, id: row.payment.id };
+    case 'movement':
+      return { date: row.movement.date, group: 1, id: row.movement.id };
+    case 'setAside':
+      return { date: row.date, group: 2, id: row.cycleId };
+  }
+}

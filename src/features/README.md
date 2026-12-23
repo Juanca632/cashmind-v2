@@ -3,12 +3,14 @@
 Screens and components, one folder per feature (e.g. `movements/`, `plan/`, `pockets/`). What two features use goes in `shared/`: form controls, dates, category names, the confirmation dialog and `useFormAction` (one save at a time, and no leaving during it).
 
 - Yes: show data, collect input, read and write through `data/`, ask `domain/` for every money result.
-- When one action writes several things, it goes in a use case (e.g. `movements/movementUseCases.ts`) with a single transaction. Only use cases open transactions, because expo-sqlite cannot nest them.
+- When one action writes several things, it goes in a use case (e.g. `movements/movementUseCases.ts`) with a single transaction. Only use cases open transactions, with `inTransaction`, because expo-sqlite cannot nest them or run two at once.
+- Automatic payments live in `cycle/`. After changing a salary, a payment or what is set aside, a use case calls `settle` in the same transaction.
+- Screens load their data with `useLoaded`, which also loads it again after automatic payments.
 - No: money calculations, even simple ones like `balance - reserved`.
 - Route files in `src/app/` stay thin and render screens from here.
 
 ## Tests
 
-`movements/movementScreens.test.tsx` and `plan/planScreens.test.tsx` are the examples: the real routes on a real SQLite test database, replacing only `useDb` and the native pieces.
+`movements/movementScreens.test.tsx`, `plan/planScreens.test.tsx` and `cycle/cycleScreens.test.tsx` are the examples: the real routes on a real SQLite test database, replacing only `useDb` and the native pieces. Fixed costs whose date passes are paid, so tests choose the day (`setToday` in `cycle/testing.ts`) or use dates far in the future.
 
 See [docs/architecture.md](../../docs/architecture.md).

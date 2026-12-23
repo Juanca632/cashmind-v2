@@ -10,3 +10,4 @@
 - Update repo docs (README, `docs/`) in the same PR that changes what they describe.
 - Money is always stored as integer cents.
 - Three layers (see `docs/architecture.md`): money logic only in `src/domain/` as pure functions; `src/data/` reads/writes SQLite; `src/features/` holds screens and never calculates money.
+- iOS simulator: use only the one that the developer already has open. Never create or boot another one: the Mac has 16 GB of RAM. Stop any server you started as soon as you finish with it.

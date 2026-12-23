@@ -52,8 +52,10 @@ export interface Movement {
   /** Required for `expense` and `refund`, `null` otherwise (R22). */
   category: Category | null;
   note: string | null;
-  /** Set when this is the automatic payment of a fixed expense. */
+  /** Set on the payments of a fixed expense and on the money set aside for it. */
   fixedExpenseId: number | null;
+  /** The payment this movement is part of: up to two expenses and a transfer (R17, D3). */
+  fixedPaymentId: number | null;
   /** Set when a cycle created this movement (D2). */
   cycleId: number | null;
 }
@@ -74,9 +76,27 @@ export interface FixedExpense {
   amountCents: number;
   frequency: Frequency;
   nextDate: IsoDate;
+  /** Day of the month, 1–31. Kept apart from `nextDate`, which is earlier in short months. */
+  paymentDay: number;
   category: Category;
   /** `false` = cancelled, kept for history. */
   active: boolean;
+}
+
+/** One payment of a fixed expense, as the user sees it. Its movements are derived from it. */
+export interface FixedPayment {
+  id: number;
+  fixedExpenseId: number;
+  /** When it was due. Never changes, and is never paid twice. */
+  dueDate: IsoDate;
+  /** The real date: the due date until it is edited. */
+  date: IsoDate;
+  /** The amount in the plan when it was due. */
+  plannedCents: number;
+  /** The real amount. 0 = deleted. */
+  amountCents: number;
+  category: Category;
+  note: string | null;
 }
 
 /** A snapshot taken the day the salary arrives, so plan changes never rewrite the past (R19). */

@@ -39,6 +39,7 @@ function mv(over: Partial<Movement> = {}): Movement {
     category: 'other',
     note: null,
     fixedExpenseId: null,
+    fixedPaymentId: null,
     cycleId: null,
     ...over,
   };
@@ -392,6 +393,7 @@ describe('balanceEffect', () => {
           category: kind === 'expense' || kind === 'refund' ? pick(CATEGORIES) : null,
           note: null,
           fixedExpenseId: null,
+          fixedPaymentId: null,
           cycleId: null,
         };
       };
