@@ -4,6 +4,7 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -72,10 +73,20 @@ interface DateFieldProps {
   error?: string;
 }
 
-/** Opens Android's date dialog. */
+/**
+ * Opens Android's date dialog. iOS has none: its calendar opens under the field, and a second tap
+ * on the field closes it.
+ */
 export function DateField({ label, value, onChange, maximumDate, error }: DateFieldProps) {
   const [picking, setPicking] = useState(false);
   const text = value ? formatDate(value) : 'Choose a date';
+
+  function toggle() {
+    // iOS marks today and says nothing if I tap it, so opening the calendar already chooses it.
+    if (Platform.OS === 'ios' && !value) onChange(toIsoDate(new Date()));
+    setPicking((open) => !open);
+  }
+
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -83,7 +94,7 @@ export function DateField({ label, value, onChange, maximumDate, error }: DateFi
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${text}`}
         style={styles.input}
-        onPress={() => setPicking(true)}
+        onPress={toggle}
       >
         <Text style={[styles.inputText, !value && styles.placeholder]}>{text}</Text>
       </Pressable>
@@ -92,6 +103,8 @@ export function DateField({ label, value, onChange, maximumDate, error }: DateFi
         <DateTimePicker
           mode="date"
           presentation="dialog"
+          display={Platform.OS === 'ios' ? 'inline' : 'default'}
+          themeVariant="light"
           value={value ? toLocalDate(value) : new Date()}
           maximumDate={maximumDate}
           onValueChange={(_event, picked) => {

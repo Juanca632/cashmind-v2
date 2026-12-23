@@ -8,7 +8,7 @@ A personal finance app for Android: **save first, spend after.** When the salary
 
 ## Stack
 
-Expo (SDK 58) · React Native · TypeScript (strict) · Expo Router. Android only, local-first.
+Expo (SDK 58) · React Native · TypeScript (strict) · Expo Router. Made for Android; it also runs on iOS for testing. Local-first.
 
 ## Architecture
 
@@ -20,11 +20,11 @@ The project is built with AI agents (Claude Code). [docs/agent-workflow.md](docs
 
 ## Getting started
 
-Requirements: Node.js 22+ and the [Expo Go](https://expo.dev/go) app on an Android phone (or an Android emulator).
+Requirements: Node.js 22+ and the [Expo Go](https://expo.dev/go) app on an Android phone (or an Android emulator). On a Mac with Xcode, the iOS simulator also works; Expo installs Expo Go in it.
 
 ```bash
 npm install
-npm start        # scan the QR code with Expo Go, or press "a" for the emulator
+npm start        # scan the QR code with Expo Go, or press "a" (Android) or "i" (iOS)
 ```
 
 ## Scripts
@@ -33,6 +33,7 @@ npm start        # scan the QR code with Expo Go, or press "a" for the emulator
 | ------------------- | -------------------------------------------------- |
 | `npm start`         | Start the Expo dev server                          |
 | `npm run android`   | Start the dev server and open the Android emulator |
+| `npm run ios`       | Start the dev server and open the iOS simulator    |
 | `npm run lint`      | ESLint (with Prettier)                             |
 | `npm run typecheck` | TypeScript type check                              |
 | `npm test`          | Unit tests (Jest)                                  |
