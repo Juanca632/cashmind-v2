@@ -17,6 +17,9 @@ import {
   removeMovement,
   type NewMovement,
 } from './movementUseCases';
+import { payDueFixedCosts } from '../cycle/cycleUseCases';
+import { balances, setToday } from '../cycle/testing';
+import { addFixedCost, type FixedCostInput } from '../plan/planUseCases';
 import { today } from '../shared/today';
 
 let db: Db;
@@ -43,7 +46,7 @@ const snapshot = async () => [await listMovements(db), await listCycles(db)];
 
 describe('record and load', () => {
   it('starts empty, with a balance of 0', async () => {
-    expect(await loadMovements(db)).toEqual({ movements: [], balanceCents: 0 });
+    expect(await loadMovements(db)).toEqual({ rows: [], names: new Map(), balanceCents: 0 });
   });
 
   it('R1: salary 2,000 € → expense 30 € → balance 1,970 €', async () => {
@@ -65,8 +68,10 @@ describe('record and load', () => {
     await record('expense', 2, '2026-11-28');
     await record('expense', 3, '2026-11-26');
 
-    const { movements } = await loadMovements(db);
-    expect(movements.map((m) => m.amountCents)).toEqual([2, 3, 1]);
+    const { rows } = await loadMovements(db);
+    expect(rows.map((row) => row.type === 'movement' && row.movement.amountCents)).toEqual([
+      2, 3, 1,
+    ]);
   });
 
   it('trims the note and stores an empty one as null', async () => {
@@ -224,17 +229,14 @@ describe('edit and delete', () => {
     expect((await listMovements(db)).map((m) => m.id)).toEqual([oldSalary, oldExpense, expense]);
   });
 
-  it('keeps the links of the movement (pocket and cycle)', async () => {
-    await twoCycles();
+  it('keeps the pocket of the movement', async () => {
     const pocket = await getFixedPocket(db);
-    const cycle = (await listCycles(db))[0];
     const { id } = await insertMovement(db, {
       date: '2026-11-05',
       kind: 'expense',
       amountCents: 70000,
       category: 'housing',
       fromPocketId: pocket.id,
-      cycleId: cycle.id,
     });
 
     await editMovement(db, id, await changed(id, { amountCents: 60000 }));
@@ -242,7 +244,6 @@ describe('edit and delete', () => {
     expect(await getMovement(db, id)).toMatchObject({
       amountCents: 60000,
       fromPocketId: pocket.id,
-      cycleId: cycle.id,
     });
   });
 
@@ -254,5 +255,182 @@ describe('edit and delete', () => {
       editMovement(db, expense, await changed(expense, { date: addDays(today(), 1) })),
     ).rejects.toThrow(/date/);
     expect(await snapshot()).toEqual(stored);
+  });
+});
+
+describe('a salary with fixed costs', () => {
+  const RENT: FixedCostInput = {
+    name: 'Rent',
+    amountCents: 70000,
+    frequency: 'monthly',
+    nextDate: '2026-12-05',
+    category: 'housing',
+  };
+  const PHONE: FixedCostInput = {
+    ...RENT,
+    name: 'Phone',
+    amountCents: 20000,
+    nextDate: '2027-01-12',
+  };
+
+  beforeEach(async () => {
+    setToday('2026-12-01');
+    await insertPlanVersion(db, { savingsPercent: 20, createdAt: '2026-10-01T09:00:00.000Z' });
+    await addFixedCost(db, RENT);
+    await addFixedCost(db, PHONE);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  async function recordSalary(amountCents: number, date: string) {
+    const input = { kind: 'salary' as const, amountCents, date, category: null, note: null };
+    const result = await recordMovement(db, input);
+    const id = (await listMovements(db)).find((m) => m.kind === 'salary' && m.date === date)!.id;
+    return { ...result, id };
+  }
+
+  async function openOn(date: string) {
+    setToday(date);
+    await payDueFixedCosts(db, date);
+  }
+
+  it('R3, R4: 2,000 € → 900 € set aside in one row, and a goal of 400 €', async () => {
+    expect((await recordSalary(200000, '2026-12-01')).salaryCoversFixedCosts).toBe(true);
+
+    expect(await balances(db)).toEqual({ total: 200000, free: 110000, setAside: 90000 });
+    const [cycle] = await listCycles(db);
+    expect(cycle).toMatchObject({ goalCents: 40000, fixedReservedCents: 90000 });
+    const { rows } = await loadMovements(db);
+    expect(rows).toHaveLength(2);
+    expect(rows).toContainEqual({
+      type: 'setAside',
+      cycleId: cycle.id,
+      date: '2026-12-01',
+      amountCents: 90000,
+    });
+  });
+
+  it('R24: 1,100 € → goal 200 €; 800 € → goal 0 € and a warning', async () => {
+    expect(await recordSalary(110000, '2026-11-01')).toMatchObject({
+      salaryCoversFixedCosts: true,
+    });
+    expect(await recordSalary(80000, '2026-12-01')).toMatchObject({
+      salaryCoversFixedCosts: false,
+    });
+    expect((await listCycles(db)).map((c) => c.goalCents)).toEqual([20000, 0]);
+    // Anything else never warns.
+    expect(
+      await recordMovement(db, {
+        kind: 'other_income',
+        amountCents: 100,
+        date: '2026-12-01',
+        category: null,
+        note: null,
+      }),
+    ).toEqual({ salaryCoversFixedCosts: true });
+  });
+
+  it('saves the salary, its cycle and the money set aside together or not at all', async () => {
+    const stored = await snapshot();
+    const runAsync = db.runAsync.bind(db);
+    db.runAsync = (sql, ...params) => {
+      // The last thing written.
+      if (sql.includes('INSERT INTO movements') && params.includes(20000)) throw new Error('off');
+      return runAsync(sql, ...params);
+    };
+    await expect(recordSalary(200000, '2026-12-01')).rejects.toThrow('off');
+    expect(await snapshot()).toEqual(stored);
+  });
+
+  it('D2, R18: recorded on 15 Dec with date 5 Dec → the rent comes out of what it set aside', async () => {
+    await openOn('2026-12-15');
+    expect(await balances(db)).toEqual({ total: -70000, free: -70000, setAside: 0 });
+
+    const { id } = await recordSalary(200000, '2026-12-05');
+    expect(await balances(db)).toEqual({ total: 130000, free: 110000, setAside: 20000 });
+
+    // And if I then delete it, the rent stays and comes out of the free balance.
+    await removeMovement(db, id);
+    expect(await balances(db)).toEqual({ total: -70000, free: -70000, setAside: 0 });
+    expect((await loadMovements(db)).rows.map((row) => row.type)).toEqual(['payment']);
+  });
+
+  it('D2: 2,000 € → 2,500 €: goal 500 €, and 900 € still set aside', async () => {
+    const { id } = await recordSalary(200000, '2026-12-01');
+    await editMovement(db, id, await salaryChanges(id, { amountCents: 250000 }));
+
+    expect((await listCycles(db))[0]).toMatchObject({
+      goalCents: 50000,
+      fixedReservedCents: 90000,
+    });
+    expect((await balances(db)).setAside).toBe(90000);
+  });
+
+  it('a new date moves the money set aside, and the payments since then take it', async () => {
+    await openOn('2026-12-15');
+    const { id } = await recordSalary(200000, '2026-12-06');
+    expect((await balances(db)).setAside).toBe(90000);
+
+    await editMovement(db, id, await salaryChanges(id, { date: '2026-12-05' }));
+    expect((await balances(db)).setAside).toBe(20000);
+
+    await editMovement(db, id, await salaryChanges(id, { date: '2026-12-06' }));
+    expect((await balances(db)).setAside).toBe(90000);
+  });
+
+  it('FR-013: what a salary set aside, and the parts of a payment, cannot be changed alone', async () => {
+    await recordSalary(200000, '2026-12-01');
+    await openOn('2026-12-15');
+    const stored = await snapshot();
+    const automatic = (await listMovements(db)).filter((m) => m.kind !== 'salary');
+    expect(automatic).toHaveLength(3);
+
+    for (const { id } of automatic) {
+      await expect(removeMovement(db, id)).rejects.toThrow('automatic');
+      await expect(editMovement(db, id, await salaryChanges(id, {}))).rejects.toThrow('automatic');
+    }
+    expect(await snapshot()).toEqual(stored);
+  });
+
+  async function salaryChanges(id: number, changes: Partial<NewMovement>) {
+    const { amountCents, date, category, note } = (await getMovement(db, id))!;
+    return { amountCents, date, category, note, ...changes };
+  }
+
+  it('SC-003: every order of recording gives the same balances', async () => {
+    const salaries = [
+      [200000, '2026-12-05'],
+      [210000, '2026-12-28'],
+      [190000, '2027-01-12'],
+    ] as const;
+    const orders: number[][] = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    const results = new Set<string>();
+    // Each salary is recorded before or after the payments of its days.
+    for (const order of orders) {
+      for (const payAfter of [0, 1, 2, 3]) {
+        db = await createMigratedDb();
+        setToday('2026-12-01');
+        await addFixedCost(db, RENT);
+        await addFixedCost(db, PHONE);
+        setToday('2027-01-20');
+        for (const [i, which] of order.entries()) {
+          if (i === payAfter) await openOn('2027-01-20');
+          const [amountCents, date] = salaries[which];
+          await recordSalary(amountCents, date);
+        }
+        await openOn('2027-01-20');
+        results.add(JSON.stringify(await balances(db)));
+      }
+    }
+    // 6,000 € − 2 rents − 1 phone; set aside: 3 × 900 € − 1,600 €.
+    expect([...results]).toEqual([
+      JSON.stringify({ total: 440000, free: 330000, setAside: 110000 }),
+    ]);
   });
 });

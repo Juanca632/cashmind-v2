@@ -1,47 +1,29 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useDb } from '@/data/useDb';
 import { totalBalance } from '@/domain/balances';
 import { EARLIEST_DATE } from '@/domain/dates';
+import { paymentExpense } from '@/domain/fixedPayments';
 import { formatEuros } from '@/domain/money';
-import type { Movement } from '@/domain/types';
+import type { ListRow } from '@/domain/movementList';
+import type { FixedPayment, Movement } from '@/domain/types';
 
 import { colors } from '../colors';
+import { useLoaded } from '../cycle/useLoaded';
 import { CATEGORY_LABELS } from '../shared/labels';
+import { formatDate } from '../shared/today';
 import { KIND_LABELS } from './labels';
 import { loadMovements } from './movementUseCases';
-import { formatDate } from '../shared/today';
-
-type Data = Awaited<ReturnType<typeof loadMovements>>;
 
 /**
  * The total balance and every movement, most recent first.
  * Forms open with `navigate`, not `push`, so that a double tap does not open two.
  */
 export function MovementsScreen() {
-  const db = useDb();
   const insets = useSafeAreaInsets();
-  const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const { data } = useLoaded(loadMovements);
 
-  // Runs on the first visit and every time the form closes.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      loadMovements(db).then(
-        (loaded) => active && setData(loaded),
-        (e: unknown) => active && setError(e),
-      );
-      return () => {
-        active = false;
-      };
-    }, [db]),
-  );
-
-  if (error) throw error;
   if (!data) return null;
 
   return (
@@ -58,9 +40,9 @@ export function MovementsScreen() {
         </Pressable>
       </View>
       <FlatList
-        data={data.movements}
-        keyExtractor={(movement) => String(movement.id)}
-        renderItem={({ item }) => <MovementRow movement={item} />}
+        data={data.rows}
+        keyExtractor={rowKey}
+        renderItem={({ item }) => <Row row={item} names={data.names} />}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           <Text style={styles.empty}>No movements yet. Record your first one.</Text>
@@ -79,20 +61,81 @@ export function MovementsScreen() {
   );
 }
 
+function rowKey(row: ListRow): string {
+  switch (row.type) {
+    case 'movement':
+      return `movement-${row.movement.id}`;
+    case 'payment':
+      return `payment-${row.payment.id}`;
+    case 'setAside':
+      return `set-aside-${row.cycleId}`;
+  }
+}
+
+function Row({ row, names }: { row: ListRow; names: Map<number, string> }) {
+  switch (row.type) {
+    case 'movement':
+      return <MovementRow movement={row.movement} />;
+    case 'payment':
+      return <PaymentRow payment={row.payment} name={names.get(row.payment.fixedExpenseId)} />;
+    case 'setAside':
+      // It follows its salary, so it does not open anything (FR-013).
+      return (
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={styles.title}>Set aside for fixed costs</Text>
+            <Text style={styles.detail}>{formatDate(row.date)}</Text>
+          </View>
+          <Text style={[styles.amount, styles.setAside]}>{formatEuros(row.amountCents)}</Text>
+        </View>
+      );
+  }
+}
+
 function MovementRow({ movement }: { movement: Movement }) {
-  const { id, kind, category, note, date } = movement;
+  const { id, kind, category } = movement;
+  return (
+    <PressableRow
+      title={category ? `${KIND_LABELS[kind]} · ${CATEGORY_LABELS[category]}` : KIND_LABELS[kind]}
+      movement={movement}
+      onPress={() => router.navigate({ pathname: '/movements/[id]', params: { id: String(id) } })}
+    />
+  );
+}
+
+/** FR-008: a single row with the full amount, wherever its money came from. */
+function PaymentRow({ payment, name = 'Fixed cost' }: { payment: FixedPayment; name?: string }) {
+  return (
+    <PressableRow
+      title={name}
+      subtitle={`Fixed cost · ${CATEGORY_LABELS[payment.category]}`}
+      movement={paymentExpense(payment)}
+      onPress={() =>
+        router.navigate({
+          pathname: '/movements/payment/[id]',
+          params: { id: String(payment.id) },
+        })
+      }
+    />
+  );
+}
+
+interface PressableRowProps {
+  title: string;
+  subtitle?: string;
+  movement: Movement;
+  onPress: () => void;
+}
+
+function PressableRow({ title, subtitle, movement, onPress }: PressableRowProps) {
+  const { note, date } = movement;
   // The balance of this movement alone: positive when money comes in (D3).
   const signedCents = totalBalance([movement], EARLIEST_DATE);
   return (
-    <Pressable
-      accessibilityRole="button"
-      style={styles.row}
-      onPress={() => router.navigate({ pathname: '/movements/[id]', params: { id: String(id) } })}
-    >
+    <Pressable accessibilityRole="button" style={styles.row} onPress={onPress}>
       <View style={styles.rowText}>
-        <Text style={styles.title}>
-          {category ? `${KIND_LABELS[kind]} · ${CATEGORY_LABELS[category]}` : KIND_LABELS[kind]}
-        </Text>
+        <Text style={styles.title}>{title}</Text>
+        {subtitle ? <Text style={styles.detail}>{subtitle}</Text> : null}
         {note ? (
           <Text style={styles.detail} numberOfLines={1}>
             {note}
@@ -129,6 +172,7 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, color: colors.textMuted },
   amount: { fontSize: 16, fontWeight: '600', color: colors.text },
   moneyIn: { color: colors.moneyIn },
+  setAside: { color: colors.textMuted },
   footer: { paddingHorizontal: 16, paddingTop: 12 },
   add: {
     minHeight: 52,

@@ -96,6 +96,33 @@ export const MIGRATIONS: Migration[] = [
       INSERT INTO settings (id) VALUES (1);
     `,
   },
+  {
+    // F3: automatic payments of the fixed costs.
+    version: 2,
+    sql: `
+      CREATE TABLE fixed_payments (
+        id                INTEGER PRIMARY KEY,
+        fixed_expense_id  INTEGER NOT NULL REFERENCES fixed_expenses (id),
+        due_date          TEXT    NOT NULL CHECK (due_date ${DATE}),
+        date              TEXT    NOT NULL CHECK (date ${DATE}),
+        planned_cents     INTEGER NOT NULL CHECK (planned_cents > 0),
+        -- 0 = deleted: the row stays, so that the payment is not recorded again.
+        amount_cents      INTEGER NOT NULL CHECK (amount_cents >= 0),
+        category          TEXT    NOT NULL CHECK (category ${CATEGORY}),
+        note              TEXT,
+        -- R17: a payment is never recorded twice.
+        UNIQUE (fixed_expense_id, due_date)
+      ) STRICT;
+
+      ALTER TABLE movements ADD COLUMN fixed_payment_id INTEGER
+        REFERENCES fixed_payments (id) ON DELETE CASCADE;
+      CREATE INDEX movements_by_fixed_payment ON movements (fixed_payment_id);
+
+      ALTER TABLE fixed_expenses ADD COLUMN payment_day INTEGER NOT NULL DEFAULT 1
+        CHECK (payment_day BETWEEN 1 AND 31);
+      UPDATE fixed_expenses SET payment_day = CAST(substr(next_date, 9, 2) AS INTEGER);
+    `,
+  },
 ];
 
 /** Applies the pending migrations in order, each in its own transaction. */

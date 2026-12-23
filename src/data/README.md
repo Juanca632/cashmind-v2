@@ -14,7 +14,8 @@ See [docs/architecture.md](../../docs/architecture.md).
 | `db.ts`             | `Db`: the small database interface every repository uses                     |
 | `openDatabase.ts`   | `initDatabase`: enables foreign keys and migrates; `SQLiteProvider` runs it  |
 | `useDb.ts`          | The hook that gives screens the database                                     |
-| `migrations.ts`     | Numbered migrations and `migrate()`; migration 1 is the whole schema         |
+| `migrations.ts`     | Numbered migrations and `migrate()`; migration 1 is the first schema         |
+| `transaction.ts`    | `inTransaction`: one transaction at a time, for use cases only               |
 | `movements.ts`, …   | One repository per entity: plain functions, `db` first, camelCase in and out |
 | `testing/nodeDb.ts` | Test-only `Db` on Node's built-in SQLite                                     |
 
@@ -26,6 +27,7 @@ The file is `cashmind-v2.db`, not `cashmind.db`: that is CashMind v1's, and Expo
 - **Never edit a migration that is on `main`.** To change the schema, append a new one with the next version number and a test.
 - Tables are `STRICT`, and `CHECK` constraints guard the allowed values (integer cents, kinds, categories, dates). The database rejects bad data even if a bug gets past the app.
 - Foreign keys are on. Deleting a salary deletes its cycle and the movements the cycle created (D2).
+- `fixed_payments` holds each automatic payment, unique by fixed cost and due date. Its movements are derived from it: only `settle` in `features/cycle/` writes them.
 
 ## Tests
 

@@ -90,7 +90,7 @@ const seedFixedCost = (name: string, amountCents: number) =>
     name,
     amountCents,
     frequency: 'monthly',
-    nextDate: '2027-01-05',
+    nextDate: '2099-01-05',
     category: 'housing',
   });
 
@@ -117,13 +117,13 @@ describe('fixed costs', () => {
     await press(/^Next payment, Choose a date/);
     // Unlike a movement, it can be in the future.
     expect(mockPicker!.maximumDate).toBeUndefined();
-    await act(async () => mockPicker!.onValueChange({}, new Date(2027, 0, 5, 0, 10)));
+    await act(async () => mockPicker!.onValueChange({}, new Date(2099, 0, 5, 0, 10)));
     await press('Health', 'radio');
     await press('Save');
 
     expect(await screen.findByText('Gym')).toBeTruthy();
     expect(screen.getByText('Health · Every 4 weeks')).toBeTruthy();
-    expect(screen.getByText('Next payment: 5 Jan 2027')).toBeTruthy();
+    expect(screen.getByText('Next payment: 5 Jan 2099')).toBeTruthy();
     expect(screen.getByText('35 % of your salary')).toBeTruthy();
     expect(screen.getByText('You can save up to 65 %')).toBeTruthy();
   });

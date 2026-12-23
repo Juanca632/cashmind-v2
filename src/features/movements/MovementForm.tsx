@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 
 import { useDb } from '@/data/useDb';
-import { centsToInput, formatEuros, parseEuros } from '@/domain/money';
+import { centsToInput, parseEuros } from '@/domain/money';
 import {
   needsCategory,
   RECORDABLE_KINDS,
@@ -23,29 +23,17 @@ import {
   TextField,
 } from '../shared/formControls';
 import { CATEGORY_LABELS } from '../shared/labels';
+import { effectText } from '../shared/preview';
 import { today } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
 import { KIND_LABELS } from './labels';
-import {
-  editMovement,
-  previewChange,
-  recordMovement,
-  removeMovement,
-  type Preview,
-} from './movementUseCases';
+import { editMovement, previewChange, recordMovement, removeMovement } from './movementUseCases';
 
 interface Props {
   /** The movement to edit; without it, the form records a new one. */
   movement?: Movement;
   /** Called after saving or deleting. */
   onDone: () => void;
-}
-
-/** R27: "This change modifies your current balance by +35 €." */
-function effectText({ effectCents }: Preview): string {
-  return effectCents === 0
-    ? 'This change does not modify your current balance.'
-    : `This change modifies your current balance by ${formatEuros(effectCents, { sign: true })}.`;
 }
 
 export function MovementForm({ movement, onDone }: Props) {
@@ -70,7 +58,13 @@ export function MovementForm({ movement, onDone }: Props) {
 
     const changes = { amountCents, date, category, note };
     if (!movement) {
-      await recordMovement(db, { kind: newKind, ...changes });
+      const { salaryCoversFixedCosts } = await recordMovement(db, { kind: newKind, ...changes });
+      if (!salaryCoversFixedCosts) {
+        Alert.alert(
+          'Your salary does not cover your fixed costs',
+          'The salary is saved. This cycle has no savings goal.',
+        );
+      }
       return true;
     }
     const preview = await previewChange(db, movement.id, changes);

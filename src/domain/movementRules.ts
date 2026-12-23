@@ -64,6 +64,14 @@ export function balanceEffect(
   return totalBalance(after ? [after] : [], startDate) - totalBalance([before], startDate);
 }
 
+/** The cycle that takes the place of one whose salary is deleted (D2): the one before it. */
+export function previousCycle(cycle: Cycle, cycles: readonly Cycle[]): Cycle | null {
+  const { startDate, id } = cycle;
+  return currentCycle(
+    cycles.filter((c) => c.startDate < startDate || (c.startDate === startDate && c.id < id)),
+  );
+}
+
 /** The cycle that started last, or `null` before the first salary. The order does not matter. */
 export function currentCycle(cycles: readonly Cycle[]): Cycle | null {
   // Two cycles on the same day: the one recorded last is the current one.

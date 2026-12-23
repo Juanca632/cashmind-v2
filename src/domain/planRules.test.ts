@@ -13,6 +13,7 @@ function movement(input: MovementInput): Movement {
     category: input.kind === 'expense' || input.kind === 'refund' ? 'other' : null,
     note: null,
     fixedExpenseId: null,
+    fixedPaymentId: null,
     cycleId: null,
     ...input,
   };
@@ -263,6 +264,7 @@ describe('lastSalary', () => {
       amountCents: 200000,
       date: '2026-12-05',
       note: 'December',
+      fixedPaymentId: null,
       cycleId: 3,
     });
 

@@ -10,6 +10,12 @@ import {
   updateFixedExpense,
 } from './fixedExpenses';
 import {
+  getFixedPayment,
+  insertFixedPayment,
+  listFixedPayments,
+  updateFixedPayment,
+} from './fixedPayments';
+import {
   deleteMovement,
   getMovement,
   insertMovement,
@@ -48,6 +54,7 @@ describe('movements', () => {
       category: 'eating_out',
       note: null,
       fixedExpenseId: null,
+      fixedPaymentId: null,
       cycleId: null,
     });
     expect(await getMovement(db, saved.id)).toEqual(saved);
@@ -131,6 +138,7 @@ describe('fixed expenses', () => {
       amountCents: 70000,
       frequency: 'monthly',
       nextDate: '2026-12-05',
+      paymentDay: 5,
       category: 'housing',
       active: true,
     });
@@ -147,6 +155,66 @@ describe('fixed expenses', () => {
       active: false,
     });
     expect(await getFixedExpense(db, rent.id + 1)).toBeNull();
+  });
+});
+
+describe('fixed payments', () => {
+  async function addRent() {
+    const rent = await insertFixedExpense(db, {
+      name: 'Rent',
+      amountCents: 70000,
+      frequency: 'monthly',
+      nextDate: '2026-12-31',
+      paymentDay: 31,
+      category: 'housing',
+      active: true,
+    });
+    return {
+      fixedExpenseId: rent.id,
+      dueDate: '2026-12-31',
+      date: '2026-12-31',
+      plannedCents: 70000,
+      amountCents: 70000,
+      category: 'housing' as const,
+      note: null,
+    };
+  }
+
+  it('stores one, corrects it and links its movements', async () => {
+    const input = await addRent();
+    const saved = await insertFixedPayment(db, input);
+    expect(saved).toEqual({ ...input, id: expect.any(Number) });
+
+    const changes = {
+      date: '2027-01-02',
+      amountCents: 0,
+      category: 'other' as const,
+      note: 'Wrong',
+    };
+    await updateFixedPayment(db, saved.id, changes);
+    expect(await getFixedPayment(db, saved.id)).toEqual({ ...saved, ...changes });
+    expect(await listFixedPayments(db)).toEqual([{ ...saved, ...changes }]);
+    expect(await getFixedPayment(db, saved.id + 1)).toBeNull();
+
+    const part = await insertMovement(db, {
+      date: '2026-12-31',
+      kind: 'expense',
+      amountCents: 70000,
+      category: 'housing',
+      fixedPaymentId: saved.id,
+    });
+    expect(part.fixedPaymentId).toBe(saved.id);
+  });
+
+  it('R17: rejects a second payment of the same cost with the same due date', async () => {
+    const input = await addRent();
+    await insertFixedPayment(db, input);
+
+    await expect(insertFixedPayment(db, { ...input, date: '2027-01-02' })).rejects.toThrow(
+      /UNIQUE/,
+    );
+    await insertFixedPayment(db, { ...input, dueDate: '2027-01-31' });
+    expect(await listFixedPayments(db)).toHaveLength(2);
   });
 });
 

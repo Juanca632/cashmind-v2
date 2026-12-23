@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useDb } from '@/data/useDb';
-import { centsToInput, parseEuros } from '@/domain/money';
+import { centsToInput, formatEuros, parseEuros } from '@/domain/money';
 import { validateFixedCost, type FixedCostErrors } from '@/domain/planRules';
 import {
   CATEGORIES,
@@ -24,7 +24,7 @@ import {
 import { CATEGORY_LABELS } from '../shared/labels';
 import { useFormAction } from '../shared/useFormAction';
 import { FREQUENCY_LABELS } from './labels';
-import { addFixedCost, cancelFixedCost, editFixedCost } from './planUseCases';
+import { addFixedCost, cancelFixedCost, editFixedCost, previewDue } from './planUseCases';
 
 interface Props {
   /** The fixed cost to edit; without it, the form adds a new one. */
@@ -53,7 +53,17 @@ export function FixedCostForm({ fixedCost, onDone }: Props) {
     if (amountCents === null || nextDate === null || category === null) return false;
 
     const input = { name, amountCents, frequency, nextDate, category };
-    if (fixedCost) await editFixedCost(db, fixedCost.id, input);
+    const due = await previewDue(db, fixedCost?.id ?? null, input, fixedCost?.nextDate);
+    if (due.count > 0) {
+      const payments = due.count === 1 ? '1 payment' : `${due.count} payments`;
+      const accepted = await confirm({
+        title: 'Record past payments?',
+        message: `The next payment is already due. This records ${payments}: ${formatEuros(due.totalCents)} in total.`,
+        action: 'Save',
+      });
+      if (!accepted) return false;
+    }
+    if (fixedCost) await editFixedCost(db, fixedCost.id, input, fixedCost.nextDate);
     else await addFixedCost(db, input);
     return true;
   }

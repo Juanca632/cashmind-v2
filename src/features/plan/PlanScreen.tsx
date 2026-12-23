@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useDb } from '@/data/useDb';
@@ -8,6 +8,7 @@ import { parsePercent } from '@/domain/planRules';
 import type { FixedExpense } from '@/domain/types';
 
 import { colors } from '../colors';
+import { useLoaded } from '../cycle/useLoaded';
 import { FormScreen, PrimaryButton, TextField } from '../shared/formControls';
 import { CATEGORY_LABELS } from '../shared/labels';
 import { formatDate } from '../shared/today';
@@ -17,31 +18,8 @@ import { loadPlan, saveSavingsPercent, type Plan } from './planUseCases';
 
 /** The fixed costs, how much they weigh, and the savings % (R17, R23). */
 export function PlanScreen() {
-  const db = useDb();
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const { data: plan, reload } = useLoaded(loadPlan);
 
-  // Runs on the first visit and every time the form closes.
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      loadPlan(db).then(
-        (loaded) => active && setPlan(loaded),
-        (e: unknown) => active && setError(e),
-      );
-      return () => {
-        active = false;
-      };
-    }, [db]),
-  );
-
-  async function reload(): Promise<Plan> {
-    const loaded = await loadPlan(db);
-    setPlan(loaded);
-    return loaded;
-  }
-
-  if (error) throw error;
   if (!plan) return null;
 
   return (
@@ -59,6 +37,7 @@ export function PlanScreen() {
             Record a salary to see how much your fixed costs weigh and the most you can save.
           </Text>
         )}
+        <Text style={styles.text}>Set aside now: {formatEuros(plan.setAsideCents)}</Text>
       </View>
       <PlanWarning plan={plan} />
 

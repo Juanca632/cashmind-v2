@@ -4,7 +4,6 @@
 import {
   checkPlan,
   cycleGoal,
-  fixedCostPayment,
   fixedCostsReserve,
   openCycle,
   pendingSavings,
@@ -50,6 +49,7 @@ function mv(
     category: kind === 'expense' || kind === 'refund' ? 'other' : null,
     note: null,
     fixedExpenseId: null,
+    fixedPaymentId: null,
     cycleId: null,
     ...extra,
   };
@@ -68,6 +68,7 @@ function fixed(id: number, amountCents: number, extra: Partial<FixedExpense> = {
     amountCents,
     frequency: 'monthly' as Frequency,
     nextDate: '2026-12-05',
+    paymentDay: 5,
     category: 'housing' as Category,
     active: true,
     ...extra,
@@ -295,29 +296,36 @@ describe('openCycle (R2, R3, R4, R12, R19, R24)', () => {
     expect(covers).toBe(true);
   });
 
-  it('R4: the reserve is a transfer of 900 EUR from the free balance to the fixed pocket, dated on the salary day', () => {
-    const { reserve } = base(salaryMv(200000, '2026-11-25'));
-    expect(reserve).not.toBeNull();
-    expect(reserve).toMatchObject({
+  it('R4: sets aside 700 EUR for rent and 200 EUR for the phone, on the salary day', () => {
+    const { reserves } = base(salaryMv(200000, '2026-11-25'));
+    const transfer = {
+      date: '2026-11-25',
       kind: 'transfer',
-      amountCents: 90000,
       fromPocketId: null,
       toPocketId: FIXED_POCKET,
-      date: '2026-11-25',
-    });
+      category: null,
+      note: null,
+      fixedPaymentId: null,
+    };
+    expect(reserves).toEqual([
+      { ...transfer, amountCents: 70000, fixedExpenseId: RENT.id },
+      { ...transfer, amountCents: 20000, fixedExpenseId: PHONE.id },
+    ]);
   });
 
-  it('R4: no fixed costs -> no reserve movement', () => {
-    const { reserve, cycle } = base(salaryMv(200000), 20, []);
-    expect(reserve).toBeNull();
-    expect(cycle.fixedReservedCents).toBe(0);
-    expect(cycle.goalCents).toBe(40000);
+  it('R4: no fixed costs, or only cancelled ones -> nothing is set aside', () => {
+    for (const list of [[], [fixed(12, 3000, { active: false })]]) {
+      const { reserves, cycle } = base(salaryMv(200000), 20, list);
+      expect(reserves).toEqual([]);
+      expect(cycle.fixedReservedCents).toBe(0);
+      expect(cycle.goalCents).toBe(40000);
+    }
   });
 
   it('R6: salary arrives -> free 2,000 - 900 = 1,100 EUR, pending 400 EUR -> can spend 700 EUR', () => {
     const salary = salaryMv(200000);
-    const { cycle, reserve } = base(salary);
-    const movements = [salary, draftToMovement(reserve as MovementDraft)];
+    const { cycle, reserves } = base(salary);
+    const movements = [salary, ...reserves.map(draftToMovement)];
     const free = freeBalance(movements);
     expect(free).toBe(110000);
     expect(canSpendOf(free, pendingSavings(cycle.goalCents, 0, false))).toBe(70000);
@@ -325,8 +333,8 @@ describe('openCycle (R2, R3, R4, R12, R19, R24)', () => {
 
   it('R9: salary arrives -> 2,000 = 1,100 (free) + 900 (fixed pocket)', () => {
     const salary = salaryMv(200000);
-    const { reserve } = base(salary);
-    const movements = [salary, draftToMovement(reserve as MovementDraft)];
+    const { reserves } = base(salary);
+    const movements = [salary, ...reserves.map(draftToMovement)];
     expect(freeBalance(movements) + pocketBalance(movements, FIXED_POCKET)).toBe(200000);
   });
 
@@ -340,8 +348,8 @@ describe('openCycle (R2, R3, R4, R12, R19, R24)', () => {
 
   it('R24: salary 1,100 EUR, fixed 900 EUR, 20 % -> goal 200 EUR, can spend 0 EUR', () => {
     const salary = salaryMv(110000);
-    const { cycle, reserve, salaryCoversFixedCosts: covers } = base(salary);
-    const movements = [salary, draftToMovement(reserve as MovementDraft)];
+    const { cycle, reserves, salaryCoversFixedCosts: covers } = base(salary);
+    const movements = [salary, ...reserves.map(draftToMovement)];
     expect(cycle.goalCents).toBe(20000);
     expect(covers).toBe(true);
     expect(canSpendOf(freeBalance(movements), pendingSavings(cycle.goalCents, 0, false))).toBe(0);
@@ -349,8 +357,8 @@ describe('openCycle (R2, R3, R4, R12, R19, R24)', () => {
 
   it('R24: salary 800 EUR -> goal 0, can spend -100 EUR, warning flag false', () => {
     const salary = salaryMv(80000);
-    const { cycle, reserve, salaryCoversFixedCosts: covers } = base(salary);
-    const movements = [salary, draftToMovement(reserve as MovementDraft)];
+    const { cycle, reserves, salaryCoversFixedCosts: covers } = base(salary);
+    const movements = [salary, ...reserves.map(draftToMovement)];
     expect(cycle.goalCents).toBe(0);
     expect(cycle.fixedReservedCents).toBe(90000);
     expect(covers).toBe(false);
@@ -371,7 +379,7 @@ describe('openCycle (R2, R3, R4, R12, R19, R24)', () => {
       const percent = int(rnd, 0, 100);
       const {
         cycle,
-        reserve,
+        reserves,
         salaryCoversFixedCosts: covers,
       } = openCycle({
         salary,
@@ -381,9 +389,13 @@ describe('openCycle (R2, R3, R4, R12, R19, R24)', () => {
       });
       const expectedReserve = list.reduce((s, f) => s + (f.active ? f.amountCents : 0), 0);
       expectEq(cycle.fixedReservedCents, expectedReserve, 'fixedReservedCents');
-      expectEq(reserve === null ? 0 : reserve.amountCents, expectedReserve, 'reserve amount');
+      expectEq(
+        reserves.reduce((sum, r) => sum + r.amountCents, 0),
+        expectedReserve,
+        'reserve amount',
+      );
       expectEq(covers, salaryCents >= expectedReserve, 'covers');
-      const movements = [salary, ...(reserve ? [draftToMovement(reserve)] : [])];
+      const movements = [salary, ...reserves.map(draftToMovement)];
       expectEq(
         freeBalance(movements) + pocketBalance(movements, FIXED_POCKET),
         salaryCents,
@@ -509,16 +521,16 @@ describe('savedThisCycle (R11, R13, R26)', () => {
 
   it('R26: travel 600 EUR, flight 450 EUR from Travel -> Travel 150 EUR; can spend stays 700 EUR; pending unchanged', () => {
     const salary = salaryMv(200000);
-    const { cycle, reserve } = openCycle({
+    const { cycle, reserves } = openCycle({
       salary,
       savingsPercent: 20,
       fixedExpenses: [RENT, PHONE],
       fixedPocketId: FIXED_POCKET,
     });
-    const reserveMv = draftToMovement(reserve as MovementDraft);
+    const reserveMvs = reserves.map(draftToMovement);
     // Travel pocket already holds 600 EUR from before this cycle (opening balance).
     const opening = mv('opening', 60000, null, TRAVEL, '2026-11-01');
-    const before = [salary, reserveMv, opening];
+    const before = [salary, ...reserveMvs, opening];
     const flight = mv('expense', 45000, TRAVEL, null, '2026-12-02', { category: 'transport' });
     const after = [...before, flight];
     const pendingBefore = pendingSavings(
@@ -642,7 +654,7 @@ describe('can spend with savings (R6, R11 - acceptance criteria)', () => {
       fixedExpenses: [RENT, PHONE],
       fixedPocketId: FIXED_POCKET,
     });
-    start = [salary, draftToMovement(opened.reserve as MovementDraft)];
+    start = [salary, ...opened.reserves.map(draftToMovement)];
     goal = opened.cycle.goalCents;
   });
   const spendable = (movements: Movement[], done = false) =>
@@ -708,113 +720,6 @@ describe('can spend with savings (R6, R11 - acceptance criteria)', () => {
         movements.push(save(amount, date));
         const after = spendable(movements);
         expectEq(after, before - Math.max(0, amount - pending), 'can spend after saving');
-      }
-    });
-  });
-});
-
-describe('fixedCostPayment (R5, R17, D3)', () => {
-  it('R5: rent 700 EUR paid on day 5 from a pocket holding 900 EUR -> one expense from the pocket', () => {
-    const drafts = fixedCostPayment(RENT, FIXED_POCKET, 90000, '2026-12-05');
-    expect(drafts).toHaveLength(1);
-    expect(drafts[0]).toMatchObject({
-      kind: 'expense',
-      amountCents: 70000,
-      fromPocketId: FIXED_POCKET,
-      toPocketId: null,
-      date: '2026-12-05',
-      category: 'housing',
-      fixedExpenseId: RENT.id,
-    });
-  });
-
-  it('R5: the pocket goes 900 -> 200 EUR and can spend does not change', () => {
-    const salary = salaryMv(200000);
-    const { cycle, reserve } = openCycle({
-      salary,
-      savingsPercent: 20,
-      fixedExpenses: [RENT, PHONE],
-      fixedPocketId: FIXED_POCKET,
-    });
-    const before = [salary, draftToMovement(reserve as MovementDraft)];
-    const paid = fixedCostPayment(
-      RENT,
-      FIXED_POCKET,
-      pocketBalance(before, FIXED_POCKET),
-      '2026-12-05',
-    );
-    const after = [...before, ...paid.map(draftToMovement)];
-    const pending = pendingSavings(cycle.goalCents, 0, false);
-    expect(pocketBalance(before, FIXED_POCKET)).toBe(90000);
-    expect(pocketBalance(after, FIXED_POCKET)).toBe(20000);
-    expect(canSpendOf(freeBalance(after), pending)).toBe(canSpendOf(freeBalance(before), pending));
-    expect(canSpendOf(freeBalance(after), pending)).toBe(70000);
-  });
-
-  it('R17: gym 30 EUR every 4 weeks, second payment with an empty pocket -> 30 EUR from the free balance (can spend -30 EUR)', () => {
-    const gym = fixed(12, 3000, { frequency: 'every_4_weeks', category: 'health' });
-    const drafts = fixedCostPayment(gym, FIXED_POCKET, 0, '2026-12-20');
-    expect(drafts).toHaveLength(1);
-    expect(drafts[0]).toMatchObject({
-      kind: 'expense',
-      amountCents: 3000,
-      fromPocketId: null,
-      toPocketId: null,
-      fixedExpenseId: gym.id,
-    });
-    expect(freeBalance(drafts.map(draftToMovement))).toBe(-3000);
-  });
-
-  it('D3: pocket holds less than the amount -> what it holds from the pocket + the rest from the free balance', () => {
-    // Pocket 20 EUR, payment 30 EUR.
-    const gym = fixed(12, 3000, { frequency: 'every_4_weeks', category: 'health' });
-    const drafts = fixedCostPayment(gym, FIXED_POCKET, 2000, '2026-12-20');
-    expect(drafts).toHaveLength(2);
-    const fromPocket = drafts.find((d) => d.fromPocketId === FIXED_POCKET);
-    const fromFree = drafts.find((d) => d.fromPocketId === null);
-    expect(fromPocket).toMatchObject({
-      kind: 'expense',
-      amountCents: 2000,
-      fixedExpenseId: gym.id,
-    });
-    expect(fromFree).toMatchObject({ kind: 'expense', amountCents: 1000, fixedExpenseId: gym.id });
-    for (const d of drafts) {
-      expect(d.date).toBe('2026-12-20');
-      expect(d.category).toBe('health');
-    }
-  });
-
-  it('D3: pocket holds exactly the amount -> a single expense, no part of 0', () => {
-    const drafts = fixedCostPayment(PHONE, FIXED_POCKET, 20000, '2026-12-12');
-    expect(drafts).toHaveLength(1);
-    expect(drafts[0]).toMatchObject({ amountCents: 20000, fromPocketId: FIXED_POCKET });
-  });
-
-  it('D3: AMBIGUOUS - a negative pocket balance is treated as empty (all from the free balance)', () => {
-    // AMBIGUOUS: D3 says a negative pocket is inconsistent data and does not say what a payment
-    // does then. Literal reading: the pocket holds nothing, so the whole amount comes out of the
-    // free balance, and no draft takes a negative amount from the pocket.
-    const drafts = fixedCostPayment(PHONE, FIXED_POCKET, -5000, '2026-12-12');
-    expect(drafts).toHaveLength(1);
-    expect(drafts[0]).toMatchObject({ amountCents: 20000, fromPocketId: null });
-  });
-
-  it('D3/R9: property - parts add up to the amount, the pocket part never exceeds the pocket (250 cases)', () => {
-    forSeeds(8000, (rnd) => {
-      const amount = int(rnd, 1, 200000);
-      const pocket = int(rnd, 0, 250000);
-      const f = fixed(20, amount, { frequency: rnd() < 0.5 ? 'monthly' : 'every_4_weeks' });
-      const drafts = fixedCostPayment(f, FIXED_POCKET, pocket, '2026-12-05');
-      const total = drafts.reduce((s, d) => s + d.amountCents, 0);
-      const fromPocket = drafts
-        .filter((d) => d.fromPocketId === FIXED_POCKET)
-        .reduce((s, d) => s + d.amountCents, 0);
-      expectEq(total, amount, 'total paid');
-      expectEq(fromPocket, Math.min(amount, pocket), 'taken from the pocket');
-      if (drafts.length < 1 || drafts.length > 2) throw new Error('expected 1 or 2 expenses');
-      for (const d of drafts) {
-        if (d.amountCents <= 0) throw new Error('a part of 0 was not left out');
-        if (d.kind !== 'expense') throw new Error('not an expense');
       }
     });
   });

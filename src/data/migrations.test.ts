@@ -7,7 +7,15 @@ import type { Db } from './db';
 import { MIGRATIONS, migrate } from './migrations';
 import { createMigratedDb, createNodeDb } from './testing/nodeDb';
 
-const TABLES = ['cycles', 'fixed_expenses', 'movements', 'plan_versions', 'pockets', 'settings'];
+const TABLES = [
+  'cycles',
+  'fixed_expenses',
+  'fixed_payments',
+  'movements',
+  'plan_versions',
+  'pockets',
+  'settings',
+];
 
 async function userVersion(db: Db): Promise<number> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -58,6 +66,34 @@ describe('migrate', () => {
     await expect(migrate(db)).rejects.toThrow(/Unknown database version/);
     expect(await userVersion(db)).toBe(version);
     expect(await db.getAllAsync('SELECT name FROM sqlite_master')).toEqual([{ name: 'entry' }]);
+  });
+
+  it('migration 2 keeps the data of F1 and F2, and takes the payment day from the next date', async () => {
+    const db = createNodeDb();
+    await migrate(db, MIGRATIONS.slice(0, 1));
+    await insertMovementRow(db);
+    await insertMovementRow(db, { kind: 'salary', amount_cents: 200000, category: null });
+    await db.execAsync(`
+      INSERT INTO cycles (salary_movement_id, start_date, savings_percent, goal_cents,
+                          fixed_reserved_cents, savings_done)
+      VALUES (2, '2026-12-05', 20, 40000, 0, 0);
+      INSERT INTO fixed_expenses (name, amount_cents, frequency, next_date, category, active)
+      VALUES ('Rent', 70000, 'monthly', '2027-01-31', 'housing', 1),
+             ('Gym', 3000, 'every_4_weeks', '2027-01-05', 'health', 0);`);
+    const tables = ['movements', 'cycles', 'fixed_expenses', 'pockets', 'settings'];
+    const read = () => Promise.all(tables.map((t) => db.getAllAsync<object>(`SELECT * FROM ${t}`)));
+    const before = await read();
+
+    await migrate(db);
+
+    const [movements, cycles, fixedExpenses, ...rest] = before;
+    expect(await read()).toEqual([
+      movements.map((m) => ({ ...m, fixed_payment_id: null })),
+      cycles,
+      fixedExpenses.map((f, i) => ({ ...f, payment_day: [31, 5][i] })),
+      ...rest,
+    ]);
+    expect(await db.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
   });
 
   it('rolls back a failing migration, leaving the version untouched', async () => {

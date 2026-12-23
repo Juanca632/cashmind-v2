@@ -4,7 +4,7 @@
  * All amounts are integer cents.
  */
 import { isInCycle } from './dates';
-import type { Cycle, CycleRange, FixedExpense, Movement, MovementDraft } from './types';
+import type { Cycle, CycleRange, FixedExpense, IsoDate, Movement, MovementDraft } from './types';
 
 /**
  * R4, R17: what is set aside when a salary arrives: **one payment of each active fixed cost**,
@@ -46,32 +46,38 @@ export interface OpenCycleInput {
 export interface OpenedCycle {
   /** The snapshot data/ stores (R19): later plan changes never rewrite it. */
   cycle: Omit<Cycle, 'id'>;
-  /**
-   * R4: the transfer of the reserve from the free balance to the fixed costs pocket, dated on
-   * the salary's day. `null` when there is nothing to set aside.
-   */
-  reserve: MovementDraft | null;
+  /** R4: one transfer to the fixed costs pocket per active fixed cost. */
+  reserves: MovementDraft[];
   /** R24 */
   salaryCoversFixedCosts: boolean;
+}
+
+/**
+ * R4, R17: the transfer that sets aside one payment of a fixed cost, from the free balance to
+ * the fixed costs pocket, on the salary's day.
+ */
+export function reserveFor(
+  fixed: Pick<FixedExpense, 'id' | 'amountCents'>,
+  salaryDate: IsoDate,
+  fixedPocketId: number,
+): MovementDraft {
+  return {
+    date: salaryDate,
+    kind: 'transfer',
+    amountCents: fixed.amountCents,
+    fromPocketId: null,
+    toPocketId: fixedPocketId,
+    category: null,
+    note: null,
+    fixedExpenseId: fixed.id,
+    fixedPaymentId: null,
+  };
 }
 
 /** R2, R3, R4, R12, R19, R24: everything that happens the day a salary arrives. */
 export function openCycle(input: OpenCycleInput): OpenedCycle {
   const { salary, savingsPercent, fixedExpenses, fixedPocketId } = input;
   const fixedReservedCents = fixedCostsReserve(fixedExpenses);
-  const reserve: MovementDraft | null =
-    fixedReservedCents > 0
-      ? {
-          date: salary.date,
-          kind: 'transfer',
-          amountCents: fixedReservedCents,
-          fromPocketId: null,
-          toPocketId: fixedPocketId,
-          category: null,
-          note: null,
-          fixedExpenseId: null,
-        }
-      : null;
   return {
     cycle: {
       salaryMovementId: salary.id,
@@ -81,7 +87,9 @@ export function openCycle(input: OpenCycleInput): OpenedCycle {
       fixedReservedCents,
       savingsDone: false,
     },
-    reserve,
+    reserves: fixedExpenses
+      .filter((fixed) => fixed.active)
+      .map((fixed) => reserveFor(fixed, salary.date, fixedPocketId)),
     salaryCoversFixedCosts: salaryCoversFixedCosts(salary.amountCents, fixedReservedCents),
   };
 }
@@ -125,36 +133,6 @@ export function savedThisCycle(
 /** R11: goal − saved this cycle, never below 0; 0 after "Done for this cycle". */
 export function pendingSavings(goalCents: number, savedCents: number, done: boolean): number {
   return done ? 0 : Math.max(0, goalCents - savedCents);
-}
-
-/**
- * R5, R17, D3: the automatic payment of a fixed cost on its date. Returns one expense from the
- * fixed costs pocket, or two when the pocket holds less than the amount: what it holds, from
- * the pocket, and the rest from the free balance. Parts of 0 are left out.
- */
-export function fixedCostPayment(
-  fixed: FixedExpense,
-  fixedPocketId: number,
-  fixedPocketBalanceCents: number,
-  date: string,
-): MovementDraft[] {
-  // D3: a negative pocket is inconsistent data; treat it as empty.
-  const fromPocket = Math.min(fixed.amountCents, Math.max(0, fixedPocketBalanceCents));
-  const fromFree = fixed.amountCents - fromPocket;
-  const part = (amountCents: number, fromPocketId: number | null): MovementDraft => ({
-    date,
-    kind: 'expense',
-    amountCents,
-    fromPocketId,
-    toPocketId: null,
-    category: fixed.category,
-    note: null,
-    fixedExpenseId: fixed.id,
-  });
-  const parts: MovementDraft[] = [];
-  if (fromPocket > 0) parts.push(part(fromPocket, fixedPocketId));
-  if (fromFree > 0) parts.push(part(fromFree, null));
-  return parts;
 }
 
 export interface PlanCheck {

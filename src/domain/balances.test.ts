@@ -28,6 +28,7 @@ function mv(
     category: kind === 'expense' || kind === 'refund' ? 'other' : null,
     note: null,
     fixedExpenseId: null,
+    fixedPaymentId: null,
     cycleId: null,
   };
 }
