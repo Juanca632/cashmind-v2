@@ -17,7 +17,7 @@ import {
   updateMovement,
 } from '@/data/movements';
 import { listPlanVersions } from '@/data/planVersions';
-import { getFixedPocket } from '@/data/pockets';
+import { getFixedPocket, getPocket, listPockets } from '@/data/pockets';
 import { getSettings } from '@/data/settings';
 import { inTransaction } from '@/data/transaction';
 import { totalBalance } from '@/domain/balances';
@@ -32,7 +32,14 @@ import {
   validateMovement,
   type RecordableKind,
 } from '@/domain/movementRules';
-import type { Category, IsoDate, Movement } from '@/domain/types';
+import {
+  checkChange,
+  cycleSavings,
+  freeEffect,
+  type ChangeProblem,
+  type CycleSavings,
+} from '@/domain/savings';
+import type { Category, IsoDate, Movement, MovementDraft } from '@/domain/types';
 
 import { settle } from '../cycle/cycleUseCases';
 import type { Preview } from '../shared/preview';
@@ -44,6 +51,8 @@ export interface MovementChanges {
   date: IsoDate;
   category: Category | null;
   note: string | null;
+  /** R26: the savings pocket that pays an expense; `null` = free balance. Left out = unchanged. */
+  fromPocketId?: number | null;
 }
 
 export interface NewMovement extends MovementChanges {
@@ -57,10 +66,19 @@ export interface MovementsData {
   names: Map<number, string>;
   /** The total balance (R1). */
   balanceCents: number;
+  /** The name of each pocket, by id. */
+  pocketNames: Map<number, string>;
+  /** R11: `null` before the first salary. */
+  savings: CycleSavings | null;
+}
+
+export interface ChangePreview extends Preview {
+  /** Why it cannot be saved, or `null` if it can (R10, R11, R26). */
+  problem: ChangeProblem | null;
 }
 
 /** D1: until F6 sets a start date, every movement counts. */
-async function balanceStart(db: Db): Promise<IsoDate> {
+export async function balanceStart(db: Db): Promise<IsoDate> {
   return (await getSettings(db)).startDate ?? EARLIEST_DATE;
 }
 
@@ -76,7 +94,47 @@ function assertValid(movement: Parameters<typeof validateMovement>[0]): void {
   if (fields.length > 0) throw new Error(`Invalid movement: ${fields.join(', ')}`);
 }
 
-function cleanNote(note: string | null): string | null {
+/** R26: only an expense can be paid from a pocket, and only from one for savings. */
+async function assertPaidFrom(db: Db, { kind, fromPocketId }: Movement): Promise<void> {
+  if (kind === 'transfer' || fromPocketId === null) return;
+  if (kind !== 'expense' || (await getPocket(db, fromPocketId))?.type !== 'savings') {
+    throw new Error('This movement cannot be paid from that pocket.');
+  }
+}
+
+/** Why a change cannot be saved (R10, R11, R26, D3). `before` = `null` for a new movement. */
+export async function findProblem(
+  db: Db,
+  after: MovementDraft | null,
+  before: Movement | null = null,
+): Promise<ChangeProblem | null> {
+  const [movements, pockets] = [await listMovements(db), await listPockets(db)];
+  return checkChange({ before, after }, movements, pockets, await balanceStart(db));
+}
+
+/** The forms already show the problem; this stops a screen bug from saving it. */
+export async function assertNoProblem(
+  db: Db,
+  after: MovementDraft | null,
+  before: Movement | null = null,
+): Promise<void> {
+  const problem = await findProblem(db, after, before);
+  if (problem) throw new Error(`This change cannot be saved: ${problem.type}`);
+}
+
+/** A movement recorded by hand, before it is saved. */
+export function newDraft({ fromPocketId = null, note, ...fields }: NewMovement): MovementDraft {
+  return {
+    ...fields,
+    note: cleanNote(note),
+    fromPocketId,
+    toPocketId: null,
+    fixedExpenseId: null,
+    fixedPaymentId: null,
+  };
+}
+
+export function cleanNote(note: string | null): string | null {
   return note?.trim() || null;
 }
 
@@ -93,10 +151,13 @@ function assertEditable({ fixedPaymentId, cycleId }: Movement): void {
 /** Everything the list shows. */
 export async function loadMovements(db: Db): Promise<MovementsData> {
   const movements = await listMovements(db);
+  const pockets = await listPockets(db);
   return {
     rows: movementRows(movements, await listFixedPayments(db)),
     names: new Map((await listFixedExpenses(db)).map(({ id, name }) => [id, name])),
     balanceCents: totalBalance(movements, await balanceStart(db)),
+    pocketNames: new Map(pockets.map(({ id, name }) => [id, name])),
+    savings: cycleSavings(await listCycles(db), movements, pockets),
   };
 }
 
@@ -110,7 +171,10 @@ export async function recordMovement(
 ): Promise<{ salaryCoversFixedCosts: boolean }> {
   assertValid(input);
   return inTransaction(db, async () => {
-    const movement = await insertMovement(db, { ...input, note: cleanNote(input.note) });
+    const draft = newDraft(input);
+    await assertNoProblem(db, draft);
+    const movement = await insertMovement(db, draft);
+    await assertPaidFrom(db, movement);
     if (movement.kind !== 'salary') return { salaryCoversFixedCosts: true };
 
     const plan = (await listPlanVersions(db)).at(-1);
@@ -133,7 +197,7 @@ export async function previewChange(
   db: Db,
   id: number,
   changes: MovementChanges | null,
-): Promise<Preview> {
+): Promise<ChangePreview> {
   const before = await findMovement(db, id);
   const after = changes && { ...before, ...changes };
   const cycles = await listCycles(db);
@@ -145,8 +209,12 @@ export async function previewChange(
     previousCycle:
       isInPreviousCycle(before.date, cycles) ||
       (after !== null && isInPreviousCycle(after.date, cyclesAfter)),
-    effectCents: balanceEffect(before, after, await balanceStart(db)),
+    // A move never changes the total balance, so its effect is the one on the free balance.
+    ...(before.kind === 'transfer'
+      ? { effectOn: 'free', effectCents: freeEffect({ before, after }, await balanceStart(db)) }
+      : { effectOn: 'total', effectCents: balanceEffect(before, after, await balanceStart(db)) }),
     deletesCycle: after === null && cycles.some((cycle) => cycle.salaryMovementId === id),
+    problem: await findProblem(db, after, before),
   };
 }
 
@@ -157,6 +225,8 @@ export async function editMovement(db: Db, id: number, changes: MovementChanges)
     assertEditable(before);
     const after: Movement = { ...before, ...changes, note: cleanNote(changes.note) };
     assertValid(after);
+    await assertPaidFrom(db, after);
+    await assertNoProblem(db, after, before);
     await updateMovement(db, id, after);
 
     const cycle = await getCycleBySalary(db, id);
@@ -202,6 +272,7 @@ export async function removeMovement(db: Db, id: number): Promise<void> {
   await inTransaction(db, async () => {
     const movement = await findMovement(db, id);
     assertEditable(movement);
+    await assertNoProblem(db, null, movement);
     if (movement.kind === 'salary') await keepLaterReserves(db, id);
     await deleteMovement(db, id);
     if (movement.kind === 'salary') await settle(db);

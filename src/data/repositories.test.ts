@@ -23,7 +23,15 @@ import {
   updateMovement,
 } from './movements';
 import { insertPlanVersion, listPlanVersions } from './planVersions';
-import { closePocket, getFixedPocket, insertPocket, listPockets, renamePocket } from './pockets';
+import {
+  closePocket,
+  getFixedPocket,
+  getPocket,
+  insertPocket,
+  listPockets,
+  renamePocket,
+  reopenPocket,
+} from './pockets';
 import { getSettings, updateSettings } from './settings';
 import { createMigratedDb } from './testing/nodeDb';
 
@@ -111,6 +119,16 @@ describe('movements', () => {
 describe('pockets', () => {
   it('has the "Fixed costs" pocket from the start (R10)', async () => {
     expect(await getFixedPocket(db)).toMatchObject({ name: 'Fixed costs', type: 'fixed' });
+  });
+
+  it('finds a pocket by id, and reopens a closed one', async () => {
+    const travel = await insertPocket(db, { name: 'Travel', type: 'savings', createdAt: NOW });
+    await closePocket(db, travel.id, NOW);
+    expect(await getPocket(db, travel.id)).toEqual({ ...travel, closedAt: NOW });
+
+    await reopenPocket(db, travel.id);
+    expect(await getPocket(db, travel.id)).toEqual(travel);
+    expect(await getPocket(db, 999)).toBeNull();
   });
 
   it('creates, renames and closes a pocket', async () => {
