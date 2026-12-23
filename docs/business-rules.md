@@ -51,7 +51,7 @@ All amounts are stored as integer cents. Base example used by every rule unless 
 
 ## Edge cases
 
-Principle: the app **reflects reality and warns, but does not block** movements.
+Principle: the app **reflects reality and warns, but does not block** movements. The exception is money in savings pockets, which only moves when I move it: see R11, R26 and D3.
 
 - **Fixed costs + goal > salary** → the goal is capped (R24). If the salary does not even cover the fixed costs, "can spend" goes negative with a warning.
 - **I spend more than I can spend** → "can spend" goes negative, in red. The expense is not blocked (it already happened in real life).

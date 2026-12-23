@@ -97,7 +97,7 @@ The form asks first, to show the reason next to the amount. The use case checks 
 
 ### What is still to save
 
-`cycleSavings` joins the existing `savedThisCycle` and `pendingSavings` for the current cycle and also says whether the reminder is shown. Nothing new is stored: "Done" is the `savingsDone` flag of the cycle, and undoing it puts it back to `false`. A new salary opens a cycle with the flag off, so the reminder comes back by itself.
+`cycleSavings` joins the existing `savedThisCycle` and `pendingSavings` for the current cycle; the reminder is shown while something is pending. Nothing new is stored: "Done" is the `savingsDone` flag of the cycle, and undoing it puts it back to `false`. A new salary opens a cycle with the flag off, so the reminder comes back by itself.
 
 ### Closing and reopening
 

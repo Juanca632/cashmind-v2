@@ -54,6 +54,9 @@ export function cycleSavings(
   pockets: readonly Pocket[],
 ): CycleSavings | null;
 
+/** R26: the open savings pockets, and the one that already pays the expense. */
+export function payingPockets(pockets: readonly Pocket[], currentId: number | null): Pocket[];
+
 export interface PocketSummary {
   pocket: Pocket;
   balanceCents: number;
@@ -130,6 +133,6 @@ export function findProblem(
   after: MovementDraft | null,
   before?: Movement | null,
 ): Promise<ChangeProblem | null>;
-// previewChange also returns `problem`, and `effectOn: 'free'` for a move.
+// previewChange also returns `problem` and `freeEffectCents`, shown when it is not the total effect.
 // loadMovements gains `pocketNames: Map<number, string>` and `savings: CycleSavings | null`.
 ```

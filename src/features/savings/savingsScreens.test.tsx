@@ -44,11 +44,16 @@ beforeEach(async () => {
 });
 afterEach(() => jest.useRealTimers());
 
-const record = (kind: 'salary' | 'expense', amountCents: number, fromPocketId?: number) =>
+const record = (
+  kind: 'salary' | 'expense',
+  amountCents: number,
+  fromPocketId?: number,
+  date = '2026-12-10',
+) =>
   recordMovement(mockDb, {
     kind,
     amountCents,
-    date: '2026-12-10',
+    date,
     category: kind === 'expense' ? 'transport' : null,
     note: null,
     fromPocketId,
@@ -124,7 +129,9 @@ describe('saving', () => {
     await type('Amount', '2500');
     await press('Save');
 
-    expect(await screen.findByText('Your free balance is 2,000 €.')).toBeTruthy();
+    expect(
+      await screen.findByText('You can move up to 2,000 € from your free balance.'),
+    ).toBeTruthy();
     expect(screen.getByLabelText('Amount').props.value).toBe('2500');
     expect(await listMovements(mockDb)).toHaveLength(1);
   });
@@ -151,7 +158,7 @@ describe('taking out and correcting', () => {
     await press('Take money out');
     await type('Amount', '150');
     await press('Save');
-    expect(await screen.findByText('Livret A holds 100 €.')).toBeTruthy();
+    expect(await screen.findByText('You can take up to 100 € from Livret A.')).toBeTruthy();
     await type('Amount', '40');
     await press('Save');
 
@@ -191,6 +198,59 @@ describe('taking out and correcting', () => {
     expect(screen.getByRole('button', { name: 'Move money in' })).toBeTruthy();
   });
 
+  it('a correction says the most I can use, not what the place holds now', async () => {
+    const id = await seedPocket('Travel', 60000);
+    await record('expense', 45000, id);
+    await open(`/savings/${id}`);
+    await press(/Expense · Transport/);
+    await type('Amount', '650');
+    await press('Save');
+    // Travel holds 150 €, but this expense can go up to 600 €.
+    expect(await screen.findByText('You can take up to 600 € from Travel.')).toBeTruthy();
+
+    await act(async () => router.back());
+    await press(/Moved in/);
+    await type('Amount', '2500');
+    await press('Save');
+    const limit = 'You can move up to 2,000 € from your free balance.';
+    expect(await screen.findByText(limit)).toBeTruthy();
+  });
+
+  it('R27: a move of a previous cycle asks before it is saved', async () => {
+    const id = await seedPocket('Travel', 60000);
+    setToday('2026-12-12');
+    await record('salary', 200000, undefined, '2026-12-12');
+    await open(`/savings/${id}`);
+    await press(/Moved in/);
+    await type('Amount', '500');
+    await press('Save');
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert.mock.calls[0][1]).toBe(
+      'This change modifies your free balance by +100 €. Continue?',
+    );
+    await answer('Cancel');
+    expect((await listMovements(mockDb)).map((m) => m.amountCents)).toContain(60000);
+
+    await press('Save');
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
+    await answer('Continue');
+    expect(await screen.findByText('+500 €')).toBeTruthy();
+  });
+
+  it('keeps the note, and the list says where the money was taken from', async () => {
+    const id = await seedPocket('Livret A', 10000);
+    await open();
+    await act(async () => router.navigate(`/savings/${id}/move?direction=out`));
+    await type('Amount', '40');
+    await type('Note', ' New tyres ');
+    await press('Save');
+    expect(await screen.findByText('New tyres')).toBeTruthy();
+    await act(async () => router.dismissTo('/'));
+
+    expect(await screen.findByText('Taken from Livret A')).toBeTruthy();
+    expect(screen.getByText('New tyres')).toBeTruthy();
+  });
+
   it('editing a move that is the first screen ends in the list', async () => {
     await seedPocket('Travel', 60000);
     const move = (await listMovements(mockDb)).find((m) => m.kind === 'transfer')!;
@@ -212,12 +272,28 @@ describe('paying from a pocket', () => {
     await press('Transport', 'radio');
     await press('Travel', 'radio');
     await press('Save');
-    expect(await screen.findByText('Travel holds 600 €.')).toBeTruthy();
+    expect(await screen.findByText('You can take up to 600 € from Travel.')).toBeTruthy();
     await type('Amount', '450');
     await press('Save');
 
     expect(await screen.findByText('Paid from Travel')).toBeTruthy();
     expect(screen.getByText('1,550 €')).toBeTruthy();
+  });
+
+  it('R27: changing what paid an old expense says what it does to the free balance', async () => {
+    const id = await seedPocket('Travel', 60000);
+    await record('expense', 45000, id);
+    setToday('2026-12-12');
+    await record('salary', 200000, undefined, '2026-12-12');
+    await open();
+    await press(/Paid from Travel/);
+    await press('Free balance', 'radio');
+    await press('Save');
+
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(alert.mock.calls[0][1]).toBe(
+      'This change modifies your free balance by −450 €. Continue?',
+    );
   });
 
   it('"Paid from" is only for expenses, and only with an open pocket', async () => {
@@ -259,6 +335,13 @@ describe('done for this cycle', () => {
     expect(await screen.findByText('Still to save: 400 €')).toBeTruthy();
     await act(async () => router.back());
     expect(await screen.findByText('400 € still to save this cycle')).toBeTruthy();
+  });
+
+  it('US1: shows the total of the open pockets', async () => {
+    await seedPocket('Livret A', 25000);
+    await seedPocket('Travel', 60000);
+    await open('/savings');
+    expect(await screen.findByText('850 €')).toBeTruthy();
   });
 
   it('there is no reminder once the goal is reached', async () => {

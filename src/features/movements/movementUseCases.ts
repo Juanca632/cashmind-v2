@@ -36,6 +36,7 @@ import {
   checkChange,
   cycleSavings,
   freeEffect,
+  payingPockets,
   type ChangeProblem,
   type CycleSavings,
 } from '@/domain/savings';
@@ -97,7 +98,8 @@ function assertValid(movement: Parameters<typeof validateMovement>[0]): void {
 /** R26: only an expense can be paid from a pocket, and only from one for savings. */
 async function assertPaidFrom(db: Db, { kind, fromPocketId }: Movement): Promise<void> {
   if (kind === 'transfer' || fromPocketId === null) return;
-  if (kind !== 'expense' || (await getPocket(db, fromPocketId))?.type !== 'savings') {
+  const pocket = await getPocket(db, fromPocketId);
+  if (kind !== 'expense' || !pocket || payingPockets([pocket], fromPocketId).length === 0) {
     throw new Error('This movement cannot be paid from that pocket.');
   }
 }
@@ -200,6 +202,7 @@ export async function previewChange(
 ): Promise<ChangePreview> {
   const before = await findMovement(db, id);
   const after = changes && { ...before, ...changes };
+  const startDate = await balanceStart(db);
   const cycles = await listCycles(db);
   // Moving a salary moves its cycle, so the new date is compared with the cycles as they will be.
   const cyclesAfter = cycles.map((cycle) =>
@@ -209,10 +212,8 @@ export async function previewChange(
     previousCycle:
       isInPreviousCycle(before.date, cycles) ||
       (after !== null && isInPreviousCycle(after.date, cyclesAfter)),
-    // A move never changes the total balance, so its effect is the one on the free balance.
-    ...(before.kind === 'transfer'
-      ? { effectOn: 'free', effectCents: freeEffect({ before, after }, await balanceStart(db)) }
-      : { effectOn: 'total', effectCents: balanceEffect(before, after, await balanceStart(db)) }),
+    effectCents: balanceEffect(before, after, startDate),
+    freeEffectCents: freeEffect({ before, after }, startDate),
     deletesCycle: after === null && cycles.some((cycle) => cycle.salaryMovementId === id),
     problem: await findProblem(db, after, before),
   };

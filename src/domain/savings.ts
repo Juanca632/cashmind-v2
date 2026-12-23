@@ -129,6 +129,16 @@ export function cycleSavings(
   return { goalCents, savedCents, pendingCents: pendingSavings(goalCents, savedCents, done), done };
 }
 
+/**
+ * R26: the pockets that can pay an expense: the open ones for savings, and the one that already
+ * pays it (`currentId`), even if it is closed.
+ */
+export function payingPockets(pockets: readonly Pocket[], currentId: number | null): Pocket[] {
+  return pockets.filter(
+    ({ id, type, closedAt }) => type === 'savings' && (closedAt === null || id === currentId),
+  );
+}
+
 export interface PocketSummary {
   pocket: Pocket;
   balanceCents: number;
@@ -159,8 +169,7 @@ export function savingsSummary(
 }
 
 /** R11: `in` = from the free balance to the pocket; `out` = back to the free balance. */
-export const MOVE_DIRECTIONS = ['in', 'out'] as const;
-export type MoveDirection = (typeof MOVE_DIRECTIONS)[number];
+export type MoveDirection = 'in' | 'out';
 
 /** R11, D3: the transfer that moves money into or out of a savings pocket. */
 export function moveDraft(

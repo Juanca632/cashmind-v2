@@ -53,6 +53,13 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **F4 (#12):**
+  - No new pattern: the roadmap had none, and none was missing.
+  - `rule-test-writer` wrote 110 tests in about 64k tokens and 161 s, while the main session wrote the use cases and screens. All of them passed on the first implementation. The calculations had no bugs; the two that the reviews found were in the texts.
+  - `constitution-reviewer` (about 179k tokens, 145 s) and `/code-review high` (about 210k tokens, 240 s) both found that a refused correction told me a wrong balance. Only `/code-review` found that moving an old expense from a pocket to the free balance said that nothing changed. Both had 786 green tests around them: the tests checked the numbers, not the sentences that explain them.
+  - `constitution-reviewer` also listed the requirements without a test (the confirmation for a previous cycle, the note of a move). That list is its most useful part.
+  - Thirteen planted bugs were each caught by the tests.
+
 - **F3 (#11):**
   - The commit hook takes about 4 s, because the three checks run at the same time. Its first real run was a mistake: the `if` filter is approximate and also ran it on a long script that was not a commit, which it blocked. The script now reads the command itself.
   - `/code-review high` (about 224k tokens, 291 s) found seven real problems and reproduced each one. `constitution-reviewer` (about 216k tokens, 142 s) found the main one on its own: a payment could use the money of another fixed cost. 623 green tests had missed it, because the examples of the gym had no other fixed cost in the pocket.

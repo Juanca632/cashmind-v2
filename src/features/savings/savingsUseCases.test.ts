@@ -247,8 +247,8 @@ describe('US2: taking money back, and correcting', () => {
         category: null,
         note: null,
       }),
-    ).toMatchObject({ previousCycle: true, effectOn: 'free', effectCents: 10000, problem: null });
-    expect(await previewChange(db, id, null)).toMatchObject({ effectCents: 30000 });
+    ).toMatchObject({ previousCycle: true, effectCents: 0, freeEffectCents: 10000, problem: null });
+    expect(await previewChange(db, id, null)).toMatchObject({ freeEffectCents: 30000 });
   });
 
   it('D2: deleting the salary keeps my savings, and the cycle before is the current one', async () => {

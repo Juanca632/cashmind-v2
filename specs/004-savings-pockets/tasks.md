@@ -73,9 +73,9 @@
 ## Phase 8: Polish
 
 - [x] T024 Write a seeded test of SC-001 and SC-004 with random moves, payments, corrections, closings and salaries in src/features/savings/savingsUseCases.test.ts
-- [ ] T025 Run `constitution-reviewer` and `/code-review high` on the branch; each real bug gets a failing test before its fix
-- [ ] T026 [P] Update README.md if it lists features, src/domain/README.md, src/data/README.md, src/features/README.md and docs/agent-workflow.md (lessons log)
-- [ ] T027 Run lint, typecheck, tests and `npx expo-doctor`, bundle the app for Android and iOS, and look at the new screens in the simulator that is already open
+- [x] T025 Run `constitution-reviewer` and `/code-review high` on the branch; each real bug gets a failing test before its fix
+- [x] T026 [P] Update README.md if it lists features, src/domain/README.md, src/data/README.md, src/features/README.md and docs/agent-workflow.md (lessons log)
+- [x] T027 Run lint, typecheck, tests and `npx expo-doctor`, bundle the app for Android and iOS, and look at the new screens in the simulator that is already open
 - [ ] T028 Run quickstart.md on the phone or the simulator (by the developer)
 
 ## Dependencies

@@ -11,6 +11,7 @@ import {
   type MovementErrors,
   type RecordableKind,
 } from '@/domain/movementRules';
+import { payingPockets } from '@/domain/savings';
 import {
   CATEGORIES,
   type Category,
@@ -85,10 +86,7 @@ export function MovementForm({ movement, onDone }: Props) {
   const category = needsCategory(kind) ? pickedCategory : null;
   const names = new Map(pockets.map(({ id, name }) => [id, name]));
   /** Open savings pockets, and the one that already pays this expense. */
-  const payingPockets = pockets.filter(
-    ({ id, type, closedAt }) =>
-      type === 'savings' && (closedAt === null || id === movement?.fromPocketId),
-  );
+  const paying = payingPockets(pockets, movement?.fromPocketId ?? null);
 
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
@@ -193,13 +191,13 @@ export function MovementForm({ movement, onDone }: Props) {
           error={errors.category && 'Choose a category.'}
         />
       ) : null}
-      {kind === 'expense' && payingPockets.length > 0 ? (
+      {kind === 'expense' && paying.length > 0 ? (
         <Options
           label="Paid from"
-          options={[FREE, ...payingPockets.map(({ id }) => String(id))]}
+          options={[FREE, ...paying.map(({ id }) => String(id))]}
           labels={{
             [FREE]: 'Free balance',
-            ...Object.fromEntries(payingPockets.map(({ id, name }) => [String(id), name])),
+            ...Object.fromEntries(paying.map(({ id, name }) => [String(id), name])),
           }}
           selected={fromPocketId === null ? FREE : String(fromPocketId)}
           onSelect={(option) => setFromPocketId(option === FREE ? null : Number(option))}

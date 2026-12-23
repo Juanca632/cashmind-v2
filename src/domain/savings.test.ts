@@ -7,6 +7,7 @@ import {
   moveDraft,
   savingsSummary,
   type Change,
+  payingPockets,
 } from './savings';
 import type { Cycle, IsoDate, Movement, MovementDraft, Pocket, PocketType } from './types';
 
@@ -935,4 +936,26 @@ describe('property tests', () => {
       });
     }
   });
+});
+
+it('R26: an expense can be paid from the open savings pockets, and from the one that pays it', () => {
+  const pocket = (id: number, type: Pocket['type'], closedAt: string | null = null): Pocket => ({
+    id,
+    name: `Pocket ${id}`,
+    type,
+    closedAt,
+    createdAt: '2026-12-01T10:00:00.000Z',
+  });
+  const closedAt = '2026-12-05T10:00:00.000Z';
+  const all = [
+    pocket(1, 'fixed'),
+    pocket(2, 'savings'),
+    pocket(3, 'savings', closedAt),
+    pocket(4, 'budget'),
+  ];
+  const ids = (currentId: number | null) => payingPockets(all, currentId).map(({ id }) => id);
+
+  expect(ids(null)).toEqual([2]);
+  expect(ids(3)).toEqual([2, 3]);
+  expect(ids(1)).toEqual([2]);
 });

@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   total: { fontSize: 36, fontWeight: 'bold', color: colors.text },
-  goal: { gap: 4 },
+  goal: { gap: 8 },
   text: { fontSize: 16, color: colors.text },
   detail: { fontSize: 14, color: colors.textMuted },
   pending: { fontSize: 18, fontWeight: '600', color: colors.text },

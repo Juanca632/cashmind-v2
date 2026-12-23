@@ -16,9 +16,10 @@ export function problemText(
 
   const { pocketId, availableCents, missingCents } = problem;
   if (after && after.kind !== 'salary' && after.fromPocketId === pocketId) {
-    if (name) return `${name} holds ${formatEuros(availableCents)}.`;
+    // Without this movement: when I correct one, its own money can be used again.
+    if (name) return `You can take up to ${formatEuros(availableCents)} from ${name}.`;
     return availableCents > 0
-      ? `Your free balance is ${formatEuros(availableCents)}.`
+      ? `You can move up to ${formatEuros(availableCents)} from your free balance.`
       : 'You have no free money to move.';
   }
   return `${name ?? 'Your free balance'} would be ${formatEuros(missingCents)} short: that money is already used.`;
