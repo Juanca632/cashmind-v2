@@ -51,7 +51,7 @@
 - [x] T014 Run `constitution-reviewer` and `/code-review high` on the branch; each real bug gets a failing test before its fix
 - [x] T015 [P] Update src/domain/README.md, src/data/README.md, src/features/README.md and docs/agent-workflow.md (roadmap and lessons log)
 - [x] T016 Run lint, typecheck, tests and `npx expo-doctor`, and bundle the app for Android and iOS
-- [ ] T017 Run quickstart.md on the phone or the simulator (by the developer)
+- [x] T017 Run quickstart.md on the phone or the simulator (by the developer). The developer said that it looks right on 2026-12-24
 
 ## Dependencies
 
