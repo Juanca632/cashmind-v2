@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { use } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,7 +10,10 @@ import { colors } from '../colors';
 import { useLoaded } from '../cycle/useLoaded';
 import { MovementRow, rowKey } from '../movements/MovementRows';
 import { setSavingsDone } from '../savings/savingsUseCases';
+import { StartDate } from '../shared/startDate';
+import { formatDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { useOpenPlanAfterSetup } from '../start/StartProvider';
 import { loadHome, type HomeData } from './homeUseCases';
 
 /**
@@ -25,6 +29,7 @@ const MAX_TEXT_SCALE = 1.5;
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { data, reload } = useLoaded(loadHome);
+  useOpenPlanAfterSetup();
 
   if (!data) return null;
 
@@ -59,6 +64,7 @@ export function HomeScreen() {
 
 function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unknown> }) {
   const { balanceCents, canSpendCents, overspent, savings, savingsPending, salaryTooLow } = data;
+  const startDate = use(StartDate);
   return (
     <>
       <View style={styles.summary}>
@@ -85,6 +91,13 @@ function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unkno
         {savings ? (
           <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.text}>
             {formatEuros(savings.pendingCents)} still to save this cycle
+          </Text>
+        ) : null}
+        {/* R18: without a salary since the start date, the cycle is not complete. */}
+        {!savings && startDate ? (
+          <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.reminder}>
+            Record everything since {formatDate(startDate)}, your salary included. The app records
+            your fixed costs.
           </Text>
         ) : null}
         {savingsPending ? <DoneButton onDone={onDone} /> : null}
@@ -142,6 +155,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   text: { fontSize: 16, textAlign: 'center', color: colors.text },
+  reminder: { paddingTop: 8, fontSize: 16, textAlign: 'center', color: colors.textMuted },
   canSpend: { fontSize: 56, fontWeight: 'bold', color: colors.text },
   overspent: { color: colors.danger },
   // With large text, the links go to a second line.

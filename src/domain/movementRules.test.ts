@@ -485,3 +485,17 @@ describe('isInPreviousCycle', () => {
     expect(isInPreviousCycle('2026-11-25', [cycles[1], cycles[0]])).toBe(false);
   });
 });
+
+describe('validateMovement with a start date', () => {
+  const START = '2026-12-04';
+
+  it('R18: started on 4 Dec, an expense dated 3 Dec is not saved', () => {
+    expect(validateMovement(fields({ date: '2026-12-03' }), TODAY, START).date).toBe(
+      'before_start',
+    );
+  });
+
+  it('R18: the start date itself is fine', () => {
+    expect(validateMovement(fields({ date: START }), TODAY, START).date).toBeUndefined();
+  });
+});

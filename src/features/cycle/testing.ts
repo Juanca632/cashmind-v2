@@ -5,6 +5,8 @@ import { listFixedExpenses } from '@/data/fixedExpenses';
 import { listFixedPayments } from '@/data/fixedPayments';
 import { listMovements } from '@/data/movements';
 import { getFixedPocket, listPockets } from '@/data/pockets';
+import { getSettings, updateSettings } from '@/data/settings';
+import { createMigratedDb } from '@/data/testing/nodeDb';
 import { freeBalance, pocketBalance, totalBalance } from '@/domain/balances';
 import { EARLIEST_DATE } from '@/domain/dates';
 
@@ -52,3 +54,10 @@ export const snapshot = async (db: Db) => ({
   payments: await listFixedPayments(db),
   fixedExpenses: await listFixedExpenses(db),
 });
+
+/** A database after the setup, with nothing in it. The start date is before every test's dates. */
+export async function createStartedDb(startDate = '2020-01-01'): Promise<Db> {
+  const db = await createMigratedDb();
+  await updateSettings(db, { ...(await getSettings(db)), startDate });
+  return db;
+}

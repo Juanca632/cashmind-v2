@@ -16,6 +16,7 @@ See [docs/architecture.md](../../docs/architecture.md).
 | `useDb.ts`          | The hook that gives screens the database                                     |
 | `migrations.ts`     | Numbered migrations and `migrate()`; migration 1 is the first schema         |
 | `transaction.ts`    | `inTransaction`: one transaction at a time, for use cases only               |
+| `reset.ts`          | `deleteEverything`: back to a new database, only for the first run           |
 | `movements.ts`, …   | One repository per entity: plain functions, `db` first, camelCase in and out |
 | `testing/nodeDb.ts` | Test-only `Db` on Node's built-in SQLite                                     |
 

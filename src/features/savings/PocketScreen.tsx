@@ -117,10 +117,15 @@ function Pocket({ data, onChanged }: { data: PocketData; onChanged: () => Promis
 }
 
 function PocketMovement({ movement, pocketId }: { movement: Movement; pocketId: number }) {
-  const { id, date, category, note, toPocketId } = movement;
+  const { id, date, kind, category, note, toPocketId } = movement;
   // The balance of this movement alone: positive when money comes into the pocket (D3).
   const signedCents = pocketBalance([movement], pocketId, EARLIEST_DATE);
-  const title = category ? CATEGORY_LABELS[category] : toPocketId ? 'Moved in' : 'Taken out';
+  const moved = toPocketId ? 'Moved in' : 'Taken out';
+  const title = category
+    ? `Expense · ${CATEGORY_LABELS[category]}`
+    : kind === 'opening'
+      ? 'Opening balance'
+      : moved;
   return (
     <Pressable
       accessibilityRole="button"
@@ -128,7 +133,7 @@ function PocketMovement({ movement, pocketId }: { movement: Movement; pocketId: 
       onPress={() => router.navigate({ pathname: '/movements/[id]', params: { id: String(id) } })}
     >
       <View style={styles.rowText}>
-        <Text style={styles.text}>{category ? `Expense · ${title}` : title}</Text>
+        <Text style={styles.text}>{title}</Text>
         {note ? (
           <Text style={styles.detail} numberOfLines={1}>
             {note}

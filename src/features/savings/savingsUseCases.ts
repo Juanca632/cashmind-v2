@@ -15,7 +15,7 @@ import {
 } from '@/data/pockets';
 import { inTransaction } from '@/data/transaction';
 import { freeBalance, pocketBalance } from '@/domain/balances';
-import { currentCycle, validateMovement } from '@/domain/movementRules';
+import { currentCycle } from '@/domain/movementRules';
 import {
   checkPocketName,
   closingMove,
@@ -28,7 +28,12 @@ import {
 } from '@/domain/savings';
 import type { IsoDate, Movement, Pocket } from '@/domain/types';
 
-import { assertNoProblem, balanceStart, cleanNote } from '../movements/movementUseCases';
+import {
+  assertNoProblem,
+  assertValid,
+  balanceStart,
+  cleanNote,
+} from '../movements/movementUseCases';
 import { today } from '../shared/today';
 
 export type NameProblem = NonNullable<ReturnType<typeof checkPocketName>>;
@@ -119,9 +124,8 @@ export async function changePocketName(
 export async function recordMove(db: Db, input: NewMove): Promise<void> {
   const { pocketId, direction, amountCents, date } = input;
   const draft = moveDraft(pocketId, direction, { amountCents, date, note: cleanNote(input.note) });
-  const errors = Object.keys(validateMovement(draft, today()));
-  if (errors.length > 0) throw new Error(`Invalid move: ${errors.join(', ')}`);
   await inTransaction(db, async () => {
+    await assertValid(db, draft);
     await requireSavingsPocket(db, pocketId);
     await assertNoProblem(db, draft);
     await insertMovement(db, draft);
@@ -135,7 +139,11 @@ export async function closeSavingsPocket(db: Db, id: number): Promise<void> {
     if (closedAt !== null) throw new Error('This pocket is already closed.');
     const held = pocketBalance(await listMovements(db), id, await balanceStart(db));
     const move = closingMove(id, held, today());
-    if (move) await insertMovement(db, move);
+    if (move) {
+      // With the phone's date before the start date, the money would stay in the closed pocket.
+      await assertValid(db, move);
+      await insertMovement(db, move);
+    }
     await closePocket(db, id, new Date().toISOString());
   });
 }

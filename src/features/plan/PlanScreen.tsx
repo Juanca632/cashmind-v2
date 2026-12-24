@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { use, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import { formatEuros } from '@/domain/money';
@@ -9,8 +9,9 @@ import type { FixedExpense } from '@/domain/types';
 
 import { colors } from '../colors';
 import { useLoaded } from '../cycle/useLoaded';
-import { FormScreen, PrimaryButton, TextField } from '../shared/formControls';
+import { FormScreen, PrimaryButton, SecondaryButton, TextField } from '../shared/formControls';
 import { CATEGORY_LABELS } from '../shared/labels';
+import { StartDate } from '../shared/startDate';
 import { formatDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
 import { FREQUENCY_LABELS } from './labels';
@@ -19,11 +20,25 @@ import { loadPlan, saveSavingsPercent, type Plan } from './planUseCases';
 /** The fixed costs, how much they weigh, and the savings % (R17, R23). */
 export function PlanScreen() {
   const { data: plan, reload } = useLoaded(loadPlan);
+  return plan ? <PlanForm plan={plan} reload={reload} /> : null;
+}
 
-  if (!plan) return null;
+function PlanForm({ plan, reload }: { plan: Plan; reload: () => Promise<Plan> }) {
+  const startDate = use(StartDate);
+  const savings = useSavingsPercent(plan, reload);
+
+  // R18: without a cycle, I am still setting the app up.
+  const settingUp = startDate !== null && plan.currentGoalCents === null;
 
   return (
     <FormScreen>
+      {settingUp ? (
+        <Text style={styles.text}>
+          Save your savings % before you record your salary. For each fixed cost, enter its first
+          payment since {formatDate(startDate)}: the app records the payments since then, so do not
+          record them by hand.
+        </Text>
+      ) : null}
       <View style={styles.summary}>
         <Text style={styles.detail}>Fixed costs</Text>
         <Text style={styles.total}>{formatEuros(plan.totalCents)}</Text>
@@ -41,7 +56,7 @@ export function PlanScreen() {
       </View>
       <PlanWarning plan={plan} />
 
-      <SavingsField plan={plan} onSaved={reload} />
+      <SavingsField plan={plan} savings={savings} />
 
       <View>
         <Text style={styles.heading}>Your fixed costs</Text>
@@ -52,6 +67,9 @@ export function PlanScreen() {
         )}
       </View>
       <PrimaryButton title="Add fixed cost" onPress={() => router.navigate('/plan/fixed/new')} />
+      {settingUp ? (
+        <SecondaryButton title="Continue" disabled={savings.busy} onPress={savings.saveAndLeave} />
+      ) : null}
     </FormScreen>
   );
 }
@@ -74,7 +92,8 @@ function PlanWarning({ plan: { check, savingsPercent, ...plan } }: { plan: Plan 
   );
 }
 
-function SavingsField({ plan, onSaved }: { plan: Plan; onSaved: () => Promise<Plan> }) {
+/** The savings % as typed, and how to save it. */
+function useSavingsPercent(plan: Plan, onSaved: () => Promise<Plan>) {
   const db = useDb();
   const [text, setText] = useState(plan.savingsPercent?.toString() ?? '');
   /** The answer to the last save. It is only shown with the plan it was about. */
@@ -83,32 +102,58 @@ function SavingsField({ plan, onSaved }: { plan: Plan; onSaved: () => Promise<Pl
   // The screen stays open after saving, so the action never asks to close it.
   const { busy, run } = useFormAction(() => {});
 
-  async function save(): Promise<boolean> {
+  /** Saves it, or returns what is wrong. */
+  async function save(): Promise<string | null> {
     const percent = parsePercent(text);
+    let error: string | null = null;
     if (percent === null) {
-      setAnswer({ plan, error: 'Enter a whole number from 0 to 100.' });
-      return false;
-    }
-    const result = await saveSavingsPercent(db, percent);
-    if (result.saved) {
-      setAnswer({ plan: await onSaved() });
+      error = 'Enter a whole number from 0 to 100.';
     } else {
-      const error = `With your fixed costs, the maximum is ${result.maxSavingsPercent} %.`;
-      setAnswer({ plan, error });
+      const result = await saveSavingsPercent(db, percent);
+      if (!result.saved) {
+        error = `With your fixed costs, the maximum is ${result.maxSavingsPercent} %.`;
+      }
     }
+    setAnswer(error === null ? { plan: await onSaved() } : { plan, error });
+    return error;
+  }
+
+  /** In the setup: a % that I typed is not lost, because the first salary would use the old one. */
+  async function leave(): Promise<boolean> {
+    const typed = text.trim();
+    const error = typed === '' || typed === plan.savingsPercent?.toString() ? null : await save();
+    if (error) Alert.alert('Your savings % is not saved', error);
+    else router.dismissTo('/');
     return false;
   }
 
+  return {
+    text,
+    current,
+    busy,
+    type(typed: string) {
+      setText(typed);
+      setAnswer(null);
+    },
+    save: () => run(async () => (await save(), false)),
+    saveAndLeave: () => run(leave),
+  };
+}
+
+function SavingsField({
+  plan,
+  savings: { text, current, busy, type, save },
+}: {
+  plan: Plan;
+  savings: ReturnType<typeof useSavingsPercent>;
+}) {
   return (
     <View style={styles.savings}>
       <TextField
         label="Savings (% of your salary)"
         accessibilityLabel="Savings %"
         value={text}
-        onChangeText={(typed) => {
-          setText(typed);
-          setAnswer(null);
-        }}
+        onChangeText={type}
         keyboardType="number-pad"
         placeholder="0"
         error={current?.error}
@@ -124,7 +169,7 @@ function SavingsField({ plan, onSaved }: { plan: Plan; onSaved: () => Promise<Pl
           Saved.
         </Text>
       ) : null}
-      <PrimaryButton title="Save savings %" disabled={busy} onPress={() => run(save)} />
+      <PrimaryButton title="Save savings %" disabled={busy} onPress={save} />
     </View>
   );
 }

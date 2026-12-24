@@ -84,11 +84,17 @@ function MoveRow({ movement, names }: PlainRowProps) {
 }
 
 function PlainRow({ movement, names }: PlainRowProps) {
-  const { id, kind, category, fromPocketId } = movement;
+  const { id, kind, category, fromPocketId, toPocketId } = movement;
   return (
     <PressableRow
       title={category ? `${KIND_LABELS[kind]} · ${CATEGORY_LABELS[category]}` : KIND_LABELS[kind]}
-      subtitle={fromPocketId === null ? undefined : `Paid from ${names.get(fromPocketId)}`}
+      subtitle={
+        fromPocketId !== null
+          ? `Paid from ${names.get(fromPocketId)}`
+          : toPocketId !== null
+            ? names.get(toPocketId)
+            : undefined
+      }
       movement={movement}
       onPress={() => openMovement(id)}
     />

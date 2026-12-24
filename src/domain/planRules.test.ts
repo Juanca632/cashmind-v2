@@ -385,3 +385,20 @@ describe('lastSalary', () => {
     }
   });
 });
+
+describe('validateFixedCost with a start date', () => {
+  const START = '2026-12-04';
+  const rent = { name: 'Rent', amountCents: 90000, category: 'housing' } as const;
+
+  it('R18: the next payment can be the start date or later, not before', () => {
+    expect(validateFixedCost({ ...rent, nextDate: '2026-12-03' }, START)).toEqual({
+      nextDate: 'before_start',
+    });
+    expect(validateFixedCost({ ...rent, nextDate: START }, START)).toEqual({});
+    expect(validateFixedCost({ ...rent, nextDate: '2027-01-06' }, START)).toEqual({});
+  });
+
+  it('a missing date is still required', () => {
+    expect(validateFixedCost({ ...rent, nextDate: null }, START)).toEqual({ nextDate: 'required' });
+  });
+});

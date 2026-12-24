@@ -79,8 +79,11 @@ async function findMovement(db: Db, id: number): Promise<Movement> {
 }
 
 /** The form already shows these errors; this stops a screen bug from saving bad data. */
-function assertValid(movement: Parameters<typeof validateMovement>[0]): void {
-  const fields = Object.keys(validateMovement(movement, today()));
+export async function assertValid(
+  db: Db,
+  movement: Parameters<typeof validateMovement>[0],
+): Promise<void> {
+  const fields = Object.keys(validateMovement(movement, today(), await balanceStart(db)));
   if (fields.length > 0) throw new Error(`Invalid movement: ${fields.join(', ')}`);
 }
 
@@ -133,7 +136,10 @@ export function cleanNote(note: string | null): string | null {
  * FR-013: the movements of a payment follow the payment, and the money set aside follows its
  * salary. The list never opens them in the form.
  */
-function assertEditable({ fixedPaymentId, cycleId }: Movement): void {
+function assertEditable({ kind, fixedPaymentId, cycleId }: Movement): void {
+  if (kind === 'opening') {
+    throw new Error('An opening balance is changed with the others, in its own form.');
+  }
   if (fixedPaymentId !== null || cycleId !== null) {
     throw new Error('An automatic movement cannot be changed on its own.');
   }
@@ -157,8 +163,8 @@ export async function recordMovement(
   db: Db,
   input: NewMovement,
 ): Promise<{ salaryCoversFixedCosts: boolean }> {
-  assertValid(input);
   return inTransaction(db, async () => {
+    await assertValid(db, input);
     const draft = newDraft(input);
     await assertNoProblem(db, draft);
     const movement = await insertMovement(db, draft);
@@ -211,7 +217,7 @@ export async function editMovement(db: Db, id: number, changes: MovementChanges)
     const before = await findMovement(db, id);
     assertEditable(before);
     const after: Movement = { ...before, ...changes, note: cleanNote(changes.note) };
-    assertValid(after);
+    await assertValid(db, after);
     await assertPaidFrom(db, after);
     await assertNoProblem(db, after, before);
     await updateMovement(db, id, after);

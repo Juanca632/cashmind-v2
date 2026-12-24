@@ -32,6 +32,7 @@ import {
   renamePocket,
   reopenPocket,
 } from './pockets';
+import { deleteEverything } from './reset';
 import { getSettings, updateSettings } from './settings';
 import { createMigratedDb } from './testing/nodeDb';
 
@@ -337,5 +338,31 @@ describe('settings', () => {
     await updateSettings(db, { startDate: '2026-12-04', appLock: true });
 
     expect(await getSettings(db)).toEqual({ startDate: '2026-12-04', appLock: true });
+  });
+});
+
+describe('deleteEverything', () => {
+  it('leaves only what migration 1 creates, also with rows that refer to others', async () => {
+    const fixed = await getFixedPocket(db);
+    const settings = await getSettings(db);
+    const pocket = await insertPocket(db, { name: 'Travel', type: 'savings', createdAt: NOW });
+    const salary = await insertMovement(db, {
+      date: '2026-12-01',
+      kind: 'salary',
+      amountCents: 200000,
+    });
+    await insertMovement(db, {
+      date: '2026-12-02',
+      kind: 'transfer',
+      amountCents: 1000,
+      toPocketId: pocket.id,
+    });
+
+    expect(salary.id).toBeGreaterThan(0);
+    await deleteEverything(db);
+
+    expect(await listMovements(db)).toEqual([]);
+    expect(await listPockets(db)).toEqual([fixed]);
+    expect(await getSettings(db)).toEqual(settings);
   });
 });

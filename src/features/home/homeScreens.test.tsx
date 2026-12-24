@@ -17,10 +17,9 @@ import EditPayment from '@/app/movements/payment/[id]';
 import type { Db } from '@/data/db';
 import { insertFixedExpense } from '@/data/fixedExpenses';
 import { listPockets } from '@/data/pockets';
-import { createMigratedDb } from '@/data/testing/nodeDb';
 
 import { colors } from '../colors';
-import { setToday } from '../cycle/testing';
+import { createStartedDb, setToday } from '../cycle/testing';
 import { recordMovement, type NewMovement as Input } from '../movements/movementUseCases';
 import { saveSavingsPercent } from '../plan/planUseCases';
 import { createPocket, recordMove } from '../savings/savingsUseCases';
@@ -36,7 +35,7 @@ const alert = jest.spyOn(Alert, 'alert');
 
 beforeEach(async () => {
   setToday('2026-12-10');
-  mockDb = await createMigratedDb();
+  mockDb = await createStartedDb();
   alert.mockReset();
   await saveSavingsPercent(mockDb, 20);
 });

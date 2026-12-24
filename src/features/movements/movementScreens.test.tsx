@@ -15,9 +15,9 @@ import NewMovement from '@/app/movements/new';
 import { listCycles } from '@/data/cycles';
 import type { Db } from '@/data/db';
 import { listMovements } from '@/data/movements';
-import { createMigratedDb } from '@/data/testing/nodeDb';
 
 import { recordMovement, type NewMovement as Input } from './movementUseCases';
+import { createStartedDb } from '../cycle/testing';
 
 let mockDb: Db;
 jest.mock('@/data/useDb', () => ({ useDb: () => mockDb }));
@@ -37,7 +37,7 @@ jest.mock('@expo/ui/community/datetime-picker', () => ({
 const alert = jest.spyOn(Alert, 'alert');
 
 beforeEach(async () => {
-  mockDb = await createMigratedDb();
+  mockDb = await createStartedDb();
   mockPicker = null;
   alert.mockReset();
 });

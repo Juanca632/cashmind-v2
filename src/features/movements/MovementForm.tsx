@@ -33,7 +33,8 @@ import {
 } from '../shared/formControls';
 import { CATEGORY_LABELS } from '../shared/labels';
 import { effectText } from '../shared/preview';
-import { today } from '../shared/today';
+import { today, toLocalDate } from '../shared/today';
+import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
 import { KIND_LABELS } from './labels';
 import {
@@ -58,6 +59,7 @@ const FREE = 'free';
 export function MovementForm({ movement, onDone }: Props) {
   const db = useDb();
   const { busy, run } = useFormAction(onDone);
+  const firstDate = useFirstDate();
 
   const [newKind, setNewKind] = useState<RecordableKind>('expense');
   const [amount, setAmount] = useState(movement ? centsToInput(movement.amountCents) : '');
@@ -90,7 +92,7 @@ export function MovementForm({ movement, onDone }: Props) {
 
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
-    const found = validateMovement({ kind, amountCents, date, category }, today());
+    const found = validateMovement({ kind, amountCents, date, category }, today(), firstDate);
     setErrors(found);
     setProblem(null);
     if (amountCents === null || Object.keys(found).length > 0) return false;
@@ -208,8 +210,9 @@ export function MovementForm({ movement, onDone }: Props) {
         label="Date"
         value={date}
         onChange={setDate}
+        minimumDate={toLocalDate(firstDate)}
         maximumDate={new Date()}
-        error={errors.date && 'The date cannot be in the future.'}
+        error={dateErrorText(errors.date, firstDate)}
       />
       <TextField
         label="Note (optional)"

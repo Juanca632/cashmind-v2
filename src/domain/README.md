@@ -19,9 +19,10 @@ See [docs/architecture.md](../../docs/architecture.md).
 | `pace.ts`          | Spending pace chart, 🟢🟡🔴 status, "~X € a day"                            | R20, R22                                     |
 | `categories.ts`    | Spending by category for the statistics                                     | R14, R22                                     |
 | `money.ts`         | Read euros typed by the user and show cents as text                         | —                                            |
-| `movementRules.ts` | What can be saved, the effect of a correction, the current cycle            | R12, R22, R27, R28, D3                       |
+| `movementRules.ts` | What can be saved, the effect of a correction, the current cycle            | R12, R18, R22, R27, R28, D3                  |
 | `fixedPayments.ts` | When fixed costs are due and where each payment takes its money from        | R5, R17, D2, D3                              |
 | `movementList.ts`  | The rows of the list: payments and money set aside, grouped                 | R4, D3                                       |
 | `savings.ts`       | Savings pockets: limits of a change, totals, what is still to save, names   | R10, R11, R26, R27, D3                       |
 | `home.ts`          | The first screen: its three numbers, its warnings and the rows of the cycle | R1, R2, R6, R8, R11, R15, R24                |
+| `start.ts`         | The first run: start date, opening balances, their total and effect         | R1, R10, R18, R27, R28, D1, D3               |
 | `planRules.ts`     | What a fixed cost needs, the savings % as typed, the last salary            | R17, R18, R22, R23                           |

@@ -19,12 +19,12 @@ import PlanRoute from '@/app/plan/index';
 import type { Db } from '@/data/db';
 import { insertFixedExpense, listFixedExpenses } from '@/data/fixedExpenses';
 import { listFixedPayments } from '@/data/fixedPayments';
-import { createMigratedDb } from '@/data/testing/nodeDb';
 import { addDays } from '@/domain/dates';
 
 import { recordMovement } from '../movements/movementUseCases';
 import { formatDate, today, toLocalDate } from '../shared/today';
 import { payDueFixedCosts } from './cycleUseCases';
+import { createStartedDb } from '../cycle/testing';
 
 let mockDb: Db;
 jest.mock('@/data/useDb', () => ({ useDb: () => mockDb }));
@@ -50,7 +50,7 @@ jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) =>
 beforeEach(async () => {
   // Back to the real date: some tests move it. `renderRouter` fakes the timers anyway.
   jest.useFakeTimers();
-  mockDb = await createMigratedDb();
+  mockDb = await createStartedDb();
   alert.mockReset();
   removeListener.mockReset();
 });

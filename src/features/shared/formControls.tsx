@@ -55,7 +55,7 @@ export function TextField({ label, error, large, ...input }: TextFieldProps) {
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        style={[styles.input, large && styles.large]}
+        style={[styles.input, large && styles.large, input.editable === false && styles.locked]}
         placeholderTextColor={colors.textMuted}
         {...input}
       />
@@ -69,6 +69,7 @@ interface DateFieldProps {
   /** `null` until a date is chosen. */
   value: IsoDate | null;
   onChange: (date: IsoDate) => void;
+  minimumDate?: Date;
   maximumDate?: Date;
   error?: string;
 }
@@ -77,13 +78,26 @@ interface DateFieldProps {
  * Opens Android's date dialog. iOS has none: its calendar opens under the field, and a second tap
  * on the field closes it.
  */
-export function DateField({ label, value, onChange, maximumDate, error }: DateFieldProps) {
+export function DateField({
+  label,
+  value,
+  onChange,
+  minimumDate,
+  maximumDate,
+  error,
+}: DateFieldProps) {
   const [picking, setPicking] = useState(false);
   const text = value ? formatDate(value) : 'Choose a date';
+  /** Where the calendar opens without a date: today, or the closest day that can be chosen. */
+  const initial = () => {
+    const now = new Date();
+    if (maximumDate && now > maximumDate) return maximumDate;
+    return minimumDate && now < minimumDate ? minimumDate : now;
+  };
 
   function toggle() {
-    // iOS marks today and says nothing if I tap it, so opening the calendar already chooses it.
-    if (Platform.OS === 'ios' && !value) onChange(toIsoDate(new Date()));
+    // iOS marks a day and says nothing if I tap it, so opening the calendar already chooses it.
+    if (Platform.OS === 'ios' && !value) onChange(toIsoDate(initial()));
     setPicking((open) => !open);
   }
 
@@ -105,7 +119,8 @@ export function DateField({ label, value, onChange, maximumDate, error }: DateFi
           presentation="dialog"
           display={Platform.OS === 'ios' ? 'inline' : 'default'}
           themeVariant="light"
-          value={value ? toLocalDate(value) : new Date()}
+          value={value ? toLocalDate(value) : initial()}
+          minimumDate={minimumDate}
           maximumDate={maximumDate}
           onValueChange={(_event, picked) => {
             setPicking(false);
@@ -160,6 +175,11 @@ export function Options<T extends string>({
       {error ? <ErrorText>{error}</ErrorText> : null}
     </View>
   );
+}
+
+/** Next to the button of a long form, where the errors of the first fields cannot be seen. */
+export function NotSaved() {
+  return <ErrorText>Not saved: check the fields marked in red.</ErrorText>;
 }
 
 function ErrorText({ children }: { children: string }) {
@@ -232,6 +252,7 @@ const styles = StyleSheet.create({
   },
   inputText: { fontSize: 16, color: colors.text },
   placeholder: { color: colors.textMuted },
+  locked: { color: colors.textMuted, backgroundColor: colors.surface },
   large: { fontSize: 28, fontWeight: '600' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: {

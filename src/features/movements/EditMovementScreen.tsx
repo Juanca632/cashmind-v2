@@ -9,6 +9,7 @@ import type { Movement, Pocket } from '@/domain/types';
 
 import { colors } from '../colors';
 import { MoveForm } from '../savings/MoveForm';
+import { OpeningScreen } from '../start/OpeningScreen';
 import { MovementForm } from './MovementForm';
 
 interface Props {
@@ -50,6 +51,8 @@ export function EditMovementScreen({ id, onDone }: Props) {
   if (loaded === 'loading') return null;
   if (!loaded) return <Text style={styles.missing}>This movement no longer exists.</Text>;
   const { movement, movePocket } = loaded;
+  // R18: the opening balances are corrected together.
+  if (movement.kind === 'opening') return <OpeningScreen onDone={onDone} />;
   if (movePocket) {
     const direction = movement.toPocketId === null ? 'out' : 'in';
     return (
