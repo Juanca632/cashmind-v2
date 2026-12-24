@@ -1,5 +1,5 @@
-import { MovementsScreen } from '@/features/movements/MovementsScreen';
+import { HomeScreen } from '@/features/home/HomeScreen';
 
 export default function Index() {
-  return <MovementsScreen />;
+  return <HomeScreen />;
 }

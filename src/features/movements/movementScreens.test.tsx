@@ -10,6 +10,7 @@ import { Alert, type AlertButton } from 'react-native';
 import RootLayout from '@/app/_layout';
 import EditMovement from '@/app/movements/[id]';
 import Index from '@/app/index';
+import AllMovements from '@/app/movements/index';
 import NewMovement from '@/app/movements/new';
 import { listCycles } from '@/data/cycles';
 import type { Db } from '@/data/db';
@@ -46,6 +47,7 @@ const open = (initialUrl = '/') =>
     {
       _layout: RootLayout,
       index: Index,
+      'movements/index': AllMovements,
       'movements/new': NewMovement,
       'movements/[id]': EditMovement,
     },
@@ -94,8 +96,7 @@ describe('recording', () => {
 
     expect(await screen.findByText('Expense · Eating out')).toBeTruthy();
     expect(screen.getByText('Pizza')).toBeTruthy();
-    // The balance, and the amount of the row.
-    expect(screen.getAllByText('−12.50 €')).toHaveLength(2);
+    expect(screen.getByText('Balance −12.50 €')).toBeTruthy();
   });
 
   it('a salary has no category and opens its cycle', async () => {
@@ -164,6 +165,8 @@ describe('correcting', () => {
   it('R27: shows the effect of a change in a previous cycle and waits for my answer', async () => {
     await seedTwoCycles();
     await open();
+    await screen.findByText('New one');
+    await press('All movements');
     await screen.findByText('Old one');
     await press(/Old one/);
     expect((await screen.findByLabelText('Amount')).props.value).toBe('50');
@@ -181,7 +184,10 @@ describe('correcting', () => {
     await press('Save');
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
     await answer('Continue');
-    expect(await screen.findByText('3,935 €')).toBeTruthy();
+    // Back in the list that opened it.
+    expect(await screen.findByText('−15 €')).toBeTruthy();
+    await act(async () => router.back());
+    expect(await screen.findByText('Balance 3,935 €')).toBeTruthy();
   });
 
   it('saves a change in the current cycle without asking', async () => {
@@ -193,7 +199,7 @@ describe('correcting', () => {
     await type('Amount', '40');
     await press('Save');
 
-    expect(await screen.findByText('3,910 €')).toBeTruthy();
+    expect(await screen.findByText('Balance 3,910 €')).toBeTruthy();
     expect(alert).not.toHaveBeenCalled();
   });
 
@@ -210,7 +216,7 @@ describe('correcting', () => {
       'The cycle this salary started is deleted too. This cannot be undone.',
     );
     await answer('Delete');
-    expect(await screen.findByText('1,900 €')).toBeTruthy();
+    expect(await screen.findByText('Balance 1,900 €')).toBeTruthy();
     expect(await listCycles(mockDb)).toHaveLength(1);
   });
 

@@ -10,6 +10,7 @@ import { Alert, AppState, type AlertButton, type AppStateStatus } from 'react-na
 import RootLayout from '@/app/_layout';
 import Index from '@/app/index';
 import EditMovement from '@/app/movements/[id]';
+import AllMovements from '@/app/movements/index';
 import NewMovement from '@/app/movements/new';
 import EditPayment from '@/app/movements/payment/[id]';
 import EditFixedCost from '@/app/plan/fixed/[id]';
@@ -59,6 +60,7 @@ const open = (initialUrl = '/') =>
     {
       _layout: RootLayout,
       index: Index,
+      'movements/index': AllMovements,
       'movements/new': NewMovement,
       'movements/[id]': EditMovement,
       'movements/payment/[id]': EditPayment,
@@ -106,7 +108,7 @@ describe('paying automatically', () => {
     await seedSalary(200000);
     await open();
 
-    expect(await screen.findByText('1,300 €')).toBeTruthy();
+    expect(await screen.findByText('Balance 1,300 €')).toBeTruthy();
     expect(screen.getByText('Rent')).toBeTruthy();
     expect(screen.getByText('Fixed cost · Housing')).toBeTruthy();
     expect(screen.getByText('−700 €')).toBeTruthy();
@@ -189,7 +191,7 @@ describe('correcting a payment', () => {
     await type('Note', 'Water included');
     await press('Save');
 
-    expect(await screen.findByText('1,288 €')).toBeTruthy();
+    expect(await screen.findByText('Balance 1,288 €')).toBeTruthy();
     expect(screen.getByText('−712 €')).toBeTruthy();
     expect(screen.getByText('Water included')).toBeTruthy();
     expect((await listFixedExpenses(mockDb))[0].amountCents).toBe(70000);
@@ -218,8 +220,7 @@ describe('correcting a payment', () => {
     await press('Delete');
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
     await answer('Delete');
-    // The balance and the salary's row.
-    expect(await screen.findByText('2,000 €')).toBeTruthy();
+    expect(await screen.findByText('Balance 2,000 €')).toBeTruthy();
     expect(screen.queryByText('Rent')).toBeNull();
   });
 
@@ -227,7 +228,7 @@ describe('correcting a payment', () => {
     await seedRent(inDays(-10));
     await payDueFixedCosts(mockDb, today());
     await seedSalary();
-    await open();
+    await open('/movements');
     await screen.findByText('Rent');
     await press(/^Rent/);
     await screen.findByLabelText('Amount');

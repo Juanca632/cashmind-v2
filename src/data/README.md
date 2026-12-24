@@ -21,6 +21,12 @@ See [docs/architecture.md](../../docs/architecture.md).
 
 The file is `cashmind-v2.db`, not `cashmind.db`: that is CashMind v1's, and Expo Go can keep both projects' files in the same folder.
 
+To open the app with prepared data and leave yours alone, start a second server with another file name (`ui-verifier` works this way):
+
+```bash
+EXPO_PUBLIC_DATABASE_NAME=cashmind-check.db npx expo start --port 8082
+```
+
 ## Migrations
 
 - `PRAGMA user_version` stores the last migration applied. `migrate()` runs the pending ones in order, each in a transaction.

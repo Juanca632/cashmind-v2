@@ -10,6 +10,7 @@ import { Alert, type AlertButton } from 'react-native';
 import RootLayout from '@/app/_layout';
 import Index from '@/app/index';
 import EditMovement from '@/app/movements/[id]';
+import AllMovements from '@/app/movements/index';
 import NewMovement from '@/app/movements/new';
 import RenamePocket from '@/app/savings/[id]/edit';
 import PocketRoute from '@/app/savings/[id]/index';
@@ -73,6 +74,7 @@ const open = (initialUrl = '/') =>
     {
       _layout: RootLayout,
       index: Index,
+      'movements/index': AllMovements,
       'movements/new': NewMovement,
       'movements/[id]': EditMovement,
       'savings/index': SavingsRoute,
@@ -277,7 +279,7 @@ describe('paying from a pocket', () => {
     await press('Save');
 
     expect(await screen.findByText('Paid from Travel')).toBeTruthy();
-    expect(screen.getByText('1,550 €')).toBeTruthy();
+    expect(screen.getByText('Balance 1,550 €')).toBeTruthy();
   });
 
   it('R27: changing what paid an old expense says what it does to the free balance', async () => {
@@ -285,7 +287,7 @@ describe('paying from a pocket', () => {
     await record('expense', 45000, id);
     setToday('2026-12-12');
     await record('salary', 200000, undefined, '2026-12-12');
-    await open();
+    await open('/movements');
     await press(/Paid from Travel/);
     await press('Free balance', 'radio');
     await press('Save');
@@ -328,7 +330,8 @@ describe('done for this cycle', () => {
     await open();
     expect(await screen.findByText('400 € still to save this cycle')).toBeTruthy();
     await press('Done for this cycle');
-    await waitFor(() => expect(screen.queryByText(/still to save/)).toBeNull());
+    expect(await screen.findByText('0 € still to save this cycle')).toBeTruthy();
+    expect(screen.queryByText('Done for this cycle')).toBeNull();
 
     await press('Savings');
     await press('Undo');
@@ -348,7 +351,8 @@ describe('done for this cycle', () => {
     await seedPocket('Livret A', 40000);
     await open();
     await screen.findByText('Moved to Livret A');
-    expect(screen.queryByText(/still to save/)).toBeNull();
+    expect(screen.getByText('0 € still to save this cycle')).toBeTruthy();
+    expect(screen.queryByText('Done for this cycle')).toBeNull();
     await press('Savings');
     expect(await screen.findByText('You reached your goal.')).toBeTruthy();
   });

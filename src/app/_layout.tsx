@@ -16,6 +16,7 @@ export default function RootLayout() {
         {/* On iOS, screens would start under the header. */}
         <Stack screenOptions={{ headerTransparent: false }}>
           <Stack.Screen name="index" options={{ title: 'CashMind' }} />
+          <Stack.Screen name="movements/index" options={{ title: 'All movements' }} />
           <Stack.Screen
             name="movements/new"
             options={{ title: 'New movement', presentation: 'modal' }}

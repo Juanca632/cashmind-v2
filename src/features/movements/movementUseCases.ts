@@ -20,7 +20,6 @@ import { listPlanVersions } from '@/data/planVersions';
 import { getFixedPocket, getPocket, listPockets } from '@/data/pockets';
 import { getSettings } from '@/data/settings';
 import { inTransaction } from '@/data/transaction';
-import { totalBalance } from '@/domain/balances';
 import { openCycle, recalculateGoal } from '@/domain/cycles';
 import { EARLIEST_DATE } from '@/domain/dates';
 import { isReserve } from '@/domain/fixedPayments';
@@ -32,14 +31,7 @@ import {
   validateMovement,
   type RecordableKind,
 } from '@/domain/movementRules';
-import {
-  checkChange,
-  cycleSavings,
-  freeEffect,
-  payingPockets,
-  type ChangeProblem,
-  type CycleSavings,
-} from '@/domain/savings';
+import { checkChange, freeEffect, payingPockets, type ChangeProblem } from '@/domain/savings';
 import type { Category, IsoDate, Movement, MovementDraft } from '@/domain/types';
 
 import { settle } from '../cycle/cycleUseCases';
@@ -60,17 +52,14 @@ export interface NewMovement extends MovementChanges {
   kind: RecordableKind;
 }
 
-export interface MovementsData {
+/** The rows of a list and the names they show. */
+export interface RowsData {
   /** Most recent first. */
   rows: ListRow[];
   /** The name of each fixed cost, by id. */
   names: Map<number, string>;
-  /** The total balance (R1). */
-  balanceCents: number;
   /** The name of each pocket, by id. */
   pocketNames: Map<number, string>;
-  /** R11: `null` before the first salary. */
-  savings: CycleSavings | null;
 }
 
 export interface ChangePreview extends Preview {
@@ -150,16 +139,13 @@ function assertEditable({ fixedPaymentId, cycleId }: Movement): void {
   }
 }
 
-/** Everything the list shows. */
-export async function loadMovements(db: Db): Promise<MovementsData> {
-  const movements = await listMovements(db);
+/** Every movement, as the lists show them. */
+export async function loadMovements(db: Db): Promise<RowsData> {
   const pockets = await listPockets(db);
   return {
-    rows: movementRows(movements, await listFixedPayments(db)),
+    rows: movementRows(await listMovements(db), await listFixedPayments(db)),
     names: new Map((await listFixedExpenses(db)).map(({ id, name }) => [id, name])),
-    balanceCents: totalBalance(movements, await balanceStart(db)),
     pocketNames: new Map(pockets.map(({ id, name }) => [id, name])),
-    savings: cycleSavings(await listCycles(db), movements, pockets),
   };
 }
 

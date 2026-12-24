@@ -44,6 +44,11 @@ export function movementRows(
   });
 }
 
+/** The date that a row shows. */
+export function rowDate(row: ListRow): IsoDate {
+  return sortKey(row).date;
+}
+
 function sortKey(row: ListRow): { date: IsoDate; group: number; id: number } {
   switch (row.type) {
     case 'payment':

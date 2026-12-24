@@ -45,13 +45,21 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 | ✅     | F1 Movements                | **Spec Kit + agents**: research subagent during `/speckit-plan`    | The first spec-driven feature. Agents feed the plan; the developer approves it before any code.                                                                                          |
 | ✅     | F2 Plan                     | **Custom reviewer: `constitution-reviewer`** (read-only)           | A verifier that checks this repo's own principles: cents, pure `domain/`, every example is a test, no money math in screens.                                                             |
 | ✅     | F3 Automatic cycle          | **Hook** before each commit of Claude: lint, typecheck and tests   | Automate only what has been done by hand 2–3 times; these ran by hand in F1 and F2. Wrong for slow checks or for judgement.                                                              |
-| ⬜     | F5 Home and later screens   | **UI verifier**: an agent that runs the app and checks the screen  | The verifier pattern applied to UI instead of code.                                                                                                                                      |
+| ✅     | F5 Home and later screens   | **UI verifier**: an agent that runs the app and checks the screen  | The verifier pattern applied to UI instead of code.                                                                                                                                      |
 | ⬜     | Release v1.0.0              | **Headless agent in CI** reviewing PRs                             | Agents as part of the team's pipeline, not just the local session.                                                                                                                       |
 | ⬜     | End of each phase           | **Retrospective**: lessons log, then `claude-starter-pack`         | Turns what worked into reusable, portable tooling.                                                                                                                                       |
 
 ## Lessons log
 
 Newest first. One line per issue: pattern, cost, verdict.
+
+- **F5 (#13):**
+  - `ui-verifier` (new, about 131k tokens, 292 s) prepared 12 cases in a database of its own and read a screenshot of each one. At the normal text size everything matched. At the largest one it found four problems that 864 green tests could not see: a long amount squeezed the title of its row into one letter per line, the three numbers did not fit on the screen, can spend no longer stood out, and a button without margins.
+  - The first fix of the row passed every test and did nothing: only a new screenshot showed it. A layout fix is not done until it is seen.
+  - It cannot tap or scroll. That was enough here, because the screen tests press the buttons.
+  - `constitution-reviewer` (about 109k tokens, 48 s) found one amount compared with 0 in the screen, inherited from F4. `/code-review high` (about 217k tokens, 173 s) found nothing; the feature adds almost no logic.
+  - `rule-test-writer` wrote 60 tests in about 57k tokens and 139 s, while the main session built the screens. All of them passed on the first implementation.
+  - Eleven planted bugs were each caught by the tests.
 
 - **F4 (#12):**
   - No new pattern: the roadmap had none, and none was missing.
