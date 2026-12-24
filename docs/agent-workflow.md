@@ -53,6 +53,16 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **F6 (#14):**
+  - `/code-review high` (about 231k tokens, 207 s) found four real problems that 974 green tests had missed. The worst one: "Continue" in the setup threw away a savings % that I had typed, so the first cycle would have opened with 0 %. Each one got a failing test before its fix.
+  - `constitution-reviewer` (about 153k tokens, 85 s) found one of them too, payments recorded before I choose what to do with my data, plus a task of the plan that nobody had done (T018) and an error that moved to another row.
+  - Fixing the payments showed a gap in the rules: what happens with a fixed cost that was due before the start date. R18 now says it.
+  - `rule-test-writer` wrote 67 tests in about 60k tokens. One caught a real difference with the contract: the total accepted amounts that are not valid.
+  - `ui-verifier` (about 209k tokens, 13 min) found no problem against the spec, and two looks worth changing: a locked field that seemed editable, and the button that deletes everything as the most visible one. It is the slowest check by far. Its doubt about links that open the first screen was compared with `main`: it was there before.
+  - After a redirect of `Stack.Protected` from the first route, the router (SDK 58) sends no focus event, so `useFocusEffect` never runs. The screen tests showed it as an empty setup. The setup loads with a normal effect.
+  - The developer's own try found what no agent did: a button that seemed to do nothing, probably because the errors were at the top of the form. Looking for it, a copy of the app that did the setup by itself, in the simulator and with its own database, also showed that the plan opened with no screen behind it. `simctl` cannot tap, so a copy that presses its own buttons is the way to check a flow.
+  - Seventeen planted bugs were caught in 14 s. That looked too fast, so the untouched copy was run as well: it passed. Without that run, a broken copy would also "catch" everything.
+
 - **F5 (#13):**
   - `ui-verifier` (new, about 131k tokens, 292 s) prepared 12 cases in a database of its own and read a screenshot of each one. At the normal text size everything matched. At the largest one it found four problems that 864 green tests could not see: a long amount squeezed the title of its row into one letter per line, the three numbers did not fit on the screen, can spend no longer stood out, and a button without margins.
   - The first fix of the row passed every test and did nothing: only a new screenshot showed it. A layout fix is not done until it is seen.
