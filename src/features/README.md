@@ -6,12 +6,13 @@ Screens and components, one folder per feature (e.g. `movements/`, `plan/`, `sav
 - When one action writes several things, it goes in a use case (e.g. `movements/movementUseCases.ts`) with a single transaction. Only use cases open transactions, with `inTransaction`, because expo-sqlite cannot nest them or run two at once.
 - Automatic payments live in `cycle/`. After changing a salary, a payment or what is set aside, a use case calls `settle` in the same transaction.
 - Before changing a movement, `movements/movementUseCases.ts` asks `checkChange` (in `domain/`) whether a savings pocket or the free balance would be short. Moves to savings are edited and deleted there too.
+- `home/` is the first screen. It shares the rows of `movements/MovementRows.tsx` with the full list, and gets every number and warning from `homeSummary` (in `domain/`).
 - Screens load their data with `useLoaded`, which also loads it again after automatic payments.
 - No: money calculations, even simple ones like `balance - reserved`.
 - Route files in `src/app/` stay thin and render screens from here.
 
 ## Tests
 
-`movements/movementScreens.test.tsx`, `plan/planScreens.test.tsx`, `savings/savingsScreens.test.tsx` and `cycle/cycleScreens.test.tsx` are the examples: the real routes on a real SQLite test database, replacing only `useDb` and the native pieces. Fixed costs whose date passes are paid, so tests choose the day (`setToday` in `cycle/testing.ts`) or use dates far in the future.
+`home/homeScreens.test.tsx`, `movements/movementScreens.test.tsx`, `plan/planScreens.test.tsx`, `savings/savingsScreens.test.tsx` and `cycle/cycleScreens.test.tsx` are the examples: the real routes on a real SQLite test database, replacing only `useDb` and the native pieces. Fixed costs whose date passes are paid, so tests choose the day (`setToday` in `cycle/testing.ts`) or use dates far in the future.
 
 See [docs/architecture.md](../../docs/architecture.md).

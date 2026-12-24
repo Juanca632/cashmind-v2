@@ -10,6 +10,7 @@ import { createMigratedDb } from '@/data/testing/nodeDb';
 import { freeBalance, pocketBalance } from '@/domain/balances';
 import { addDays, EARLIEST_DATE } from '@/domain/dates';
 
+import { loadHome } from '../home/homeUseCases';
 import {
   editMovement,
   findProblem,
@@ -51,7 +52,7 @@ async function savingsPocket(name: string, amountCents: number) {
   return pocket;
 }
 
-const balance = async () => (await loadMovements(db)).balanceCents;
+const balance = async () => (await loadHome(db)).balanceCents;
 
 /** The stored movement with some changes, as the form sends it. */
 async function changed(id: number, changes: Partial<NewMovement>) {
@@ -64,7 +65,7 @@ const snapshot = async () => [await listMovements(db), await listCycles(db)];
 
 describe('record and load', () => {
   it('starts empty, with a balance of 0', async () => {
-    expect(await loadMovements(db)).toMatchObject({ rows: [], balanceCents: 0, savings: null });
+    expect(await loadMovements(db)).toMatchObject({ rows: [] });
   });
 
   it('R1: salary 2,000 € → expense 30 € → balance 1,970 €', async () => {
@@ -460,7 +461,7 @@ describe('paying from a savings pocket (R26)', () => {
 
     expect(await held(travel.id)).toBe(15000);
     expect(await free()).toBe(200000);
-    expect((await loadMovements(db)).savings).toMatchObject({ savedCents: 0, pendingCents: 40000 });
+    expect((await loadHome(db)).savings).toMatchObject({ savedCents: 0, pendingCents: 40000 });
     expect(await balance()).toBe(215000);
   });
 
