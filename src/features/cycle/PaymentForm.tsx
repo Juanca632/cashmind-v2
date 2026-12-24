@@ -19,7 +19,8 @@ import {
 } from '../shared/formControls';
 import { CATEGORY_LABELS } from '../shared/labels';
 import { effectText } from '../shared/preview';
-import { formatDate, today } from '../shared/today';
+import { formatDate, today, toLocalDate } from '../shared/today';
+import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
 import { editPayment, previewPayment, removePayment, type PaymentWithName } from './cycleUseCases';
 
@@ -33,6 +34,7 @@ interface Props {
 export function PaymentForm({ payment, onDone }: Props) {
   const db = useDb();
   const { busy, run } = useFormAction(onDone);
+  const firstDate = useFirstDate();
 
   const [amount, setAmount] = useState(centsToInput(payment.amountCents));
   const [date, setDate] = useState(payment.date);
@@ -42,7 +44,11 @@ export function PaymentForm({ payment, onDone }: Props) {
 
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
-    const found = validateMovement({ ...paymentExpense(payment), amountCents, date }, today());
+    const found = validateMovement(
+      { ...paymentExpense(payment), amountCents, date },
+      today(),
+      firstDate,
+    );
     setErrors(found);
     if (amountCents === null || Object.keys(found).length > 0) return false;
 
@@ -103,8 +109,9 @@ export function PaymentForm({ payment, onDone }: Props) {
         label="Date"
         value={date}
         onChange={setDate}
+        minimumDate={toLocalDate(firstDate)}
         maximumDate={new Date()}
-        error={errors.date && 'The date cannot be in the future.'}
+        error={dateErrorText(errors.date, firstDate)}
       />
       <TextField
         label="Note (optional)"

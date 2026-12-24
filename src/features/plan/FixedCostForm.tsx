@@ -22,6 +22,8 @@ import {
   TextField,
 } from '../shared/formControls';
 import { CATEGORY_LABELS } from '../shared/labels';
+import { beforeStartText, useFirstDate } from '../shared/startDate';
+import { toLocalDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
 import { FREQUENCY_LABELS } from './labels';
 import { addFixedCost, cancelFixedCost, editFixedCost, previewDue } from './planUseCases';
@@ -36,6 +38,7 @@ interface Props {
 export function FixedCostForm({ fixedCost, onDone }: Props) {
   const db = useDb();
   const { busy, run } = useFormAction(onDone);
+  const firstDate = useFirstDate();
 
   const [name, setName] = useState(fixedCost?.name ?? '');
   const [amount, setAmount] = useState(fixedCost ? centsToInput(fixedCost.amountCents) : '');
@@ -46,7 +49,7 @@ export function FixedCostForm({ fixedCost, onDone }: Props) {
 
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
-    const found = validateFixedCost({ name, amountCents, nextDate, category });
+    const found = validateFixedCost({ name, amountCents, nextDate, category }, firstDate);
     setErrors(found);
     if (Object.keys(found).length > 0) return false;
     // Already checked above; this tells TypeScript.
@@ -112,7 +115,12 @@ export function FixedCostForm({ fixedCost, onDone }: Props) {
         label="Next payment"
         value={nextDate}
         onChange={setNextDate}
-        error={errors.nextDate && 'Choose the date of the next payment.'}
+        minimumDate={toLocalDate(firstDate)}
+        error={
+          errors.nextDate === 'before_start'
+            ? beforeStartText(firstDate)
+            : errors.nextDate && 'Choose the date of the next payment.'
+        }
       />
       <Options
         label="Category"

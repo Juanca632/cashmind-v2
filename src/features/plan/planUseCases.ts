@@ -15,7 +15,6 @@ import { listFixedPayments } from '@/data/fixedPayments';
 import { deleteMovement, insertMovement, listMovements, updateMovement } from '@/data/movements';
 import { insertPlanVersion, listPlanVersions } from '@/data/planVersions';
 import { getFixedPocket } from '@/data/pockets';
-import { getSettings } from '@/data/settings';
 import { inTransaction } from '@/data/transaction';
 import { pocketBalance } from '@/domain/balances';
 import {
@@ -25,7 +24,6 @@ import {
   salaryCoversFixedCosts,
   type PlanCheck,
 } from '@/domain/cycles';
-import { EARLIEST_DATE } from '@/domain/dates';
 import {
   dueTotal,
   duePayments,
@@ -38,6 +36,7 @@ import { lastSalary, parsePercent, validateFixedCost } from '@/domain/planRules'
 import type { FixedExpense, IsoDate } from '@/domain/types';
 
 import { paidDates, payDueInTransaction, settle } from '../cycle/cycleUseCases';
+import { balanceStart } from '../movements/movementUseCases';
 import { today } from '../shared/today';
 
 export interface Plan {
@@ -67,7 +66,7 @@ export async function loadPlan(db: Db): Promise<Plan> {
   const savingsPercent = (await listPlanVersions(db)).at(-1)?.savingsPercent ?? null;
   const movements = await listMovements(db);
   const salaryCents = lastSalary(movements)?.amountCents ?? null;
-  const startDate = (await getSettings(db)).startDate ?? EARLIEST_DATE;
+  const startDate = await balanceStart(db);
   return {
     fixedCosts,
     totalCents,
@@ -81,8 +80,8 @@ export async function loadPlan(db: Db): Promise<Plan> {
 }
 
 /** The form already shows these errors; this stops a screen bug from saving bad data. */
-function assertValid(input: FixedCostInput): void {
-  const fields = Object.keys(validateFixedCost(input));
+async function assertValid(db: Db, input: FixedCostInput): Promise<void> {
+  const fields = Object.keys(validateFixedCost(input, await balanceStart(db)));
   if (fields.length > 0) throw new Error(`Invalid fixed cost: ${fields.join(', ')}`);
 }
 
@@ -122,7 +121,7 @@ export async function previewDue(
   input: FixedCostInput,
   shownDate?: IsoDate,
 ): Promise<{ count: number; totalCents: number }> {
-  assertValid(input);
+  await assertValid(db, input);
   const chosen =
     id === null
       ? { ...input, paymentDay: paymentDayFor(input, null) }
@@ -134,8 +133,8 @@ export async function previewDue(
 
 /** R17: during a cycle, one payment is set aside at once. */
 export async function addFixedCost(db: Db, input: FixedCostInput): Promise<void> {
-  assertValid(input);
   await inTransaction(db, async () => {
+    await assertValid(db, input);
     const added = await insertFixedExpense(db, {
       ...input,
       name: input.name.trim(),
@@ -158,8 +157,8 @@ export async function editFixedCost(
   input: FixedCostInput,
   shownDate?: IsoDate,
 ): Promise<void> {
-  assertValid(input);
   await inTransaction(db, async () => {
+    await assertValid(db, input);
     const before = await requireFixedCost(db, id);
     const after: FixedExpense = { ...before, ...chosenPlan(input, before, shownDate) };
     await updateFixedExpense(db, id, after);

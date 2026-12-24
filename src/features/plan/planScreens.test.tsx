@@ -16,10 +16,10 @@ import { listCycles } from '@/data/cycles';
 import type { Db } from '@/data/db';
 import { listFixedExpenses } from '@/data/fixedExpenses';
 import { listPlanVersions } from '@/data/planVersions';
-import { createMigratedDb } from '@/data/testing/nodeDb';
 
 import { recordMovement } from '../movements/movementUseCases';
 import { addFixedCost, cancelFixedCost, saveSavingsPercent } from './planUseCases';
+import { createStartedDb } from '../cycle/testing';
 
 let mockDb: Db;
 jest.mock('@/data/useDb', () => ({ useDb: () => mockDb }));
@@ -39,7 +39,7 @@ jest.mock('@expo/ui/community/datetime-picker', () => ({
 const alert = jest.spyOn(Alert, 'alert');
 
 beforeEach(async () => {
-  mockDb = await createMigratedDb();
+  mockDb = await createStartedDb();
   mockPicker = null;
   alert.mockReset();
 });

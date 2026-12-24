@@ -7,12 +7,14 @@ Screens and components, one folder per feature (e.g. `movements/`, `plan/`, `sav
 - Automatic payments live in `cycle/`. After changing a salary, a payment or what is set aside, a use case calls `settle` in the same transaction.
 - Before changing a movement, `movements/movementUseCases.ts` asks `checkChange` (in `domain/`) whether a savings pocket or the free balance would be short. Moves to savings are edited and deleted there too.
 - `home/` is the first screen. It shares the rows of `movements/MovementRows.tsx` with the full list, and gets every number and warning from `homeSummary` (in `domain/`).
+- `start/` is the first run. `StartProvider` reads the start date before anything shows, and `src/app/_layout.tsx` keeps every other route closed until there is one. Opening balances are only changed there: the movement forms refuse them.
+- A form with a date passes `useFirstDate()` (in `shared/`) to `validateMovement` or `validateFixedCost`: nothing is dated before the start date (R18). The use cases check it again.
 - Screens load their data with `useLoaded`, which also loads it again after automatic payments.
 - No: money calculations, even simple ones like `balance - reserved`.
 - Route files in `src/app/` stay thin and render screens from here.
 
 ## Tests
 
-`home/homeScreens.test.tsx`, `movements/movementScreens.test.tsx`, `plan/planScreens.test.tsx`, `savings/savingsScreens.test.tsx` and `cycle/cycleScreens.test.tsx` are the examples: the real routes on a real SQLite test database, replacing only `useDb` and the native pieces. Fixed costs whose date passes are paid, so tests choose the day (`setToday` in `cycle/testing.ts`) or use dates far in the future.
+`home/homeScreens.test.tsx`, `movements/movementScreens.test.tsx`, `plan/planScreens.test.tsx`, `savings/savingsScreens.test.tsx` and `cycle/cycleScreens.test.tsx` are the examples: the real routes on a real SQLite test database, replacing only `useDb` and the native pieces. They open the app after the setup, with `createStartedDb`; `start/startScreens.test.tsx` tests the setup itself. Fixed costs whose date passes are paid, so tests choose the day (`setToday` in `cycle/testing.ts`) or use dates far in the future.
 
 See [docs/architecture.md](../../docs/architecture.md).

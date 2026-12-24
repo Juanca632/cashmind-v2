@@ -3,6 +3,7 @@
  * does to the balance (R27, D2, D3).
  */
 import { totalBalance } from './balances';
+import { EARLIEST_DATE } from './dates';
 import type { Category, Cycle, IsoDate, Movement, MovementKind } from './types';
 
 /** The kinds the user records by hand (R12). Transfers and openings have their own features. */
@@ -25,7 +26,7 @@ export interface MovementFields {
 /** One entry per wrong field. */
 export interface MovementErrors {
   amount?: 'invalid';
-  date?: 'future';
+  date?: 'future' | 'before_start';
   category?: 'required' | 'not_allowed';
 }
 
@@ -37,16 +38,21 @@ export function needsCategory(kind: MovementKind): boolean {
 /**
  * Checks a movement before saving it. An empty object means that it can be saved.
  * - The amount must be a whole number of cents greater than 0 (D3).
- * - The date can be up to today, today included (R28).
+ * - The date can be up to today, today included (R28), and not before the start date (R18).
  * - The category is required or not allowed, depending on the kind (R22).
  */
-export function validateMovement(fields: MovementFields, today: IsoDate): MovementErrors {
+export function validateMovement(
+  fields: MovementFields,
+  today: IsoDate,
+  startDate: IsoDate = EARLIEST_DATE,
+): MovementErrors {
   const { kind, amountCents, date, category } = fields;
   const errors: MovementErrors = {};
   if (amountCents === null || !Number.isSafeInteger(amountCents) || amountCents <= 0) {
     errors.amount = 'invalid';
   }
   if (date > today) errors.date = 'future';
+  else if (date < startDate) errors.date = 'before_start';
   if (needsCategory(kind) && category === null) errors.category = 'required';
   if (!needsCategory(kind) && category !== null) errors.category = 'not_allowed';
   return errors;

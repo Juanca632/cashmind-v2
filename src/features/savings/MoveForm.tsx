@@ -23,7 +23,8 @@ import {
   TextField,
 } from '../shared/formControls';
 import { effectText } from '../shared/preview';
-import { today } from '../shared/today';
+import { today, toLocalDate } from '../shared/today';
+import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
 import { problemText } from './problemText';
 import { recordMove } from './savingsUseCases';
@@ -43,6 +44,7 @@ interface Props {
 export function MoveForm({ pocket, direction, availableCents, movement, onDone }: Props) {
   const db = useDb();
   const { busy, run } = useFormAction(onDone);
+  const firstDate = useFirstDate();
 
   const [amount, setAmount] = useState(movement ? centsToInput(movement.amountCents) : '');
   const [date, setDate] = useState(movement?.date ?? today());
@@ -56,7 +58,7 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
     const fields = { kind: 'transfer', amountCents, date, category: null } as const;
-    const found = validateMovement(fields, today());
+    const found = validateMovement(fields, today(), firstDate);
     setErrors(found);
     setProblem(null);
     if (amountCents === null || Object.keys(found).length > 0) return false;
@@ -139,8 +141,9 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
         label="Date"
         value={date}
         onChange={setDate}
+        minimumDate={toLocalDate(firstDate)}
         maximumDate={new Date()}
-        error={errors.date && 'The date cannot be in the future.'}
+        error={dateErrorText(errors.date, firstDate)}
       />
       <TextField
         label="Note (optional)"

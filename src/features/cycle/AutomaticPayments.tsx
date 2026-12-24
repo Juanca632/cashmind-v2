@@ -3,6 +3,7 @@ import { Alert, AppState } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 
+import { StartDate } from '../shared/startDate';
 import { today } from '../shared/today';
 import { payDueFixedCosts } from './cycleUseCases';
 
@@ -18,14 +19,16 @@ function msUntilTomorrow(): number {
 
 /**
  * R5, R17: records the fixed costs that are due when the app opens (before showing anything),
- * when I come back to it, and at midnight if it stays open.
+ * when I come back to it, and at midnight if it stays open. During the setup it records nothing.
  */
 export function AutomaticPayments({ children }: { children: ReactNode }) {
   const db = useDb();
+  const isSetUp = use(StartDate) !== null;
   const [ready, setReady] = useState(false);
   const [runs, setRuns] = useState(0);
 
   useEffect(() => {
+    if (!isSetUp) return;
     let active = true;
     let midnight: ReturnType<typeof setTimeout>;
 
@@ -66,8 +69,8 @@ export function AutomaticPayments({ children }: { children: ReactNode }) {
       clearTimeout(midnight);
       subscription.remove();
     };
-  }, [db]);
+  }, [db, isSetUp]);
 
-  if (!ready) return null;
+  if (isSetUp && !ready) return null;
   return <PaymentRuns value={runs}>{children}</PaymentRuns>;
 }

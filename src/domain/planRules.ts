@@ -2,6 +2,7 @@
  * Setting up the plan: what a fixed cost needs (R17, R18, R22), the savings % as typed, and the
  * salary the plan is compared with (R23). The calculations are in `cycles.ts`.
  */
+import { EARLIEST_DATE } from './dates';
 import type { Category, IsoDate, Movement } from './types';
 
 export interface FixedCostFields {
@@ -17,7 +18,7 @@ export interface FixedCostFields {
 export interface FixedCostErrors {
   name?: 'required';
   amount?: 'invalid';
-  nextDate?: 'required';
+  nextDate?: 'required' | 'before_start';
   category?: 'required';
 }
 
@@ -25,9 +26,12 @@ export interface FixedCostErrors {
  * Checks a fixed cost before saving it. An empty object means that it can be saved.
  * - The name cannot be empty or only spaces.
  * - The amount must be a whole number of cents greater than 0.
- * - Any date is valid, past or future: the first setup needs past ones (R18).
+ * - The next payment can be past or future, but not before the start date (R18).
  */
-export function validateFixedCost(fields: FixedCostFields): FixedCostErrors {
+export function validateFixedCost(
+  fields: FixedCostFields,
+  startDate: IsoDate = EARLIEST_DATE,
+): FixedCostErrors {
   const { name, amountCents, nextDate, category } = fields;
   const errors: FixedCostErrors = {};
   if (name.trim() === '') errors.name = 'required';
@@ -35,6 +39,7 @@ export function validateFixedCost(fields: FixedCostFields): FixedCostErrors {
     errors.amount = 'invalid';
   }
   if (nextDate === null) errors.nextDate = 'required';
+  else if (nextDate < startDate) errors.nextDate = 'before_start';
   if (category === null) errors.category = 'required';
   return errors;
 }

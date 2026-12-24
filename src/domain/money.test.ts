@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { centsToInput, formatEuros, parseEuros } from './money';
+import { centsToInput, formatEuros, parseEuros, parseEurosOrZero } from './money';
 
 // Small seeded generator (mulberry32) so a failing property run can be reproduced.
 function mulberry32(seed: number): () => number {
@@ -225,5 +225,23 @@ describe('centsToInput', () => {
   ])('%i cents → %s, and back', (cents, text) => {
     expect(centsToInput(cents)).toBe(text);
     expect(parseEuros(text)).toBe(cents);
+  });
+});
+
+describe('parseEurosOrZero', () => {
+  it('R18: 0 is an amount, however it is written', () => {
+    for (const text of ['0', '0.00', '0,0', ' 0 ', '00']) expect(parseEurosOrZero(text)).toBe(0);
+  });
+
+  it('a text without digits is not an amount', () => {
+    for (const text of ['', ' ', '.', ',']) expect(parseEurosOrZero(text)).toBeNull();
+  });
+
+  it('reads and refuses the rest like parseEuros', () => {
+    expect(parseEurosOrZero('12,50')).toBe(1250);
+    for (const text of ['-5', '1,970', '12.345', 'abc', '99999999999999999']) {
+      expect(parseEurosOrZero(text)).toBeNull();
+      expect(parseEuros(text)).toBeNull();
+    }
   });
 });

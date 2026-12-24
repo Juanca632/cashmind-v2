@@ -127,6 +127,11 @@ export async function findPayment(db: Db, id: number): Promise<PaymentWithName |
   return { ...payment, name: fixed!.name };
 }
 
+/** R18: nothing is dated before it. */
+async function firstDate(db: Db): Promise<IsoDate> {
+  return (await getSettings(db)).startDate ?? EARLIEST_DATE;
+}
+
 async function requirePayment(db: Db, id: number): Promise<FixedPayment> {
   const found = await findPayment(db, id);
   if (!found) throw new Error('This payment no longer exists.');
@@ -142,7 +147,7 @@ export async function previewPayment(
   const before = await requirePayment(db, id);
   const after = changes && { ...before, ...changes };
   const cycles = await listCycles(db);
-  const startDate = (await getSettings(db)).startDate ?? EARLIEST_DATE;
+  const startDate = await firstDate(db);
   return {
     previousCycle: [before, after].some((p) => p !== null && isInPreviousCycle(p.date, cycles)),
     effectCents: balanceEffect(paymentExpense(before), after && paymentExpense(after), startDate),
@@ -156,7 +161,8 @@ export function editPayment(db: Db, id: number, changes: PaymentChanges): Promis
     const before = await requirePayment(db, id);
     const { date, amountCents, category } = changes;
     const after = { date, amountCents, category, note: changes.note?.trim() || null };
-    const wrong = Object.keys(validateMovement(paymentExpense({ ...before, ...after }), today()));
+    const expense = paymentExpense({ ...before, ...after });
+    const wrong = Object.keys(validateMovement(expense, today(), await firstDate(db)));
     if (wrong.length > 0) throw new Error(`Invalid payment: ${wrong.join(', ')}`);
     await updateFixedPayment(db, id, after);
     await settle(db);

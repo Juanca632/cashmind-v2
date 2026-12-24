@@ -20,9 +20,8 @@ import NewPocket from '@/app/savings/new';
 import type { Db } from '@/data/db';
 import { listMovements } from '@/data/movements';
 import { listPockets } from '@/data/pockets';
-import { createMigratedDb } from '@/data/testing/nodeDb';
 
-import { setToday } from '../cycle/testing';
+import { createStartedDb, setToday } from '../cycle/testing';
 import { recordMovement } from '../movements/movementUseCases';
 import { saveSavingsPercent } from '../plan/planUseCases';
 import { closeSavingsPocket, createPocket, recordMove } from './savingsUseCases';
@@ -38,7 +37,7 @@ const alert = jest.spyOn(Alert, 'alert');
 
 beforeEach(async () => {
   setToday('2026-12-10');
-  mockDb = await createMigratedDb();
+  mockDb = await createStartedDb();
   alert.mockReset();
   await saveSavingsPercent(mockDb, 20);
   await record('salary', 200000);

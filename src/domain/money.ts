@@ -13,12 +13,22 @@
  * or when its cents do not fit in a safe integer.
  */
 export function parseEuros(text: string): number | null {
+  const cents = parseEurosOrZero(text);
+  return cents === 0 ? null : cents;
+}
+
+/**
+ * Like `parseEuros`, but 0 is an amount: '0' → 0. For what can be empty of money, such as an
+ * opening balance (R18). A text without digits is still not an amount.
+ */
+export function parseEurosOrZero(text: string): number | null {
   const match = /^(\d*)(?:[.,](\d{0,2}))?$/.exec(text.trim());
   if (!match) return null;
   const [, euros, decimals = ''] = match;
-  // '12,5' → '1250'. An empty text becomes '00', which is rejected as 0.
+  if (euros === '' && decimals === '') return null;
+  // '12,5' → '1250'.
   const cents = Number(euros + decimals.padEnd(2, '0'));
-  return cents > 0 && Number.isSafeInteger(cents) ? cents : null;
+  return Number.isSafeInteger(cents) ? cents : null;
 }
 
 /**
