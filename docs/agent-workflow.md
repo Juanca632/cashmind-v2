@@ -53,6 +53,13 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **F8 (#16):**
+  - No new pattern, and again the main session wrote the tests first, because `categories.ts` already had logic.
+  - `ui-verifier` (about 38k tokens, 218 s) found the only real problem: with the largest text, a very large amount broke in the middle of the number. A look at the first screen before calling it had already found that the fourth link went to a second line.
+  - `constitution-reviewer` (about 81k tokens, 44 s) found no violation, but a test that did not prove its requirement: it opened the screen only after recording the expense, so it could not show that the list is up to date the second time.
+  - `/code-review high` (about 139k tokens, 88 s) found nothing. The feature adds one function and one screen.
+  - Twelve planted bugs were each caught, with a passing baseline.
+
 - **F7 (#15):**
   - No new pattern. `rule-test-writer` was not used: `pace.ts` already had its logic from #8, and that agent must not see one. The main session wrote the tests first, and 28 of them failed as expected.
   - Writing the spec was the best check: running its examples through the code of #8 showed a late salary with 100 € too much spent as 🟢. That code had independent tests and had passed two reviews; nobody had asked it that question.

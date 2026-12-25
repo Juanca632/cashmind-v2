@@ -54,6 +54,7 @@ function Screens() {
           name="plan/fixed/[id]"
           options={{ title: 'Edit fixed cost', presentation: 'modal' }}
         />
+        <Stack.Screen name="spending" options={{ title: 'Spending' }} />
         <Stack.Screen name="savings/index" options={{ title: 'Savings' }} />
         <Stack.Screen name="savings/new" options={{ title: 'New pocket', presentation: 'modal' }} />
         <Stack.Screen name="savings/[id]/index" options={{ title: 'Pocket' }} />
