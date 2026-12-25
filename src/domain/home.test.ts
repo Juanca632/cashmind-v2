@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { homeSummary, rowsOfCycle, type HomeInput } from './home';
+import { homePace, homeSummary, rowsOfCycle, type HomeInput } from './home';
 import type { ListRow } from './movementList';
 import type { Cycle, FixedPayment, Movement, Pocket, PocketType } from './types';
 
@@ -909,6 +909,37 @@ describe('properties', () => {
         : rows;
 
       expect(rowsOfCycle(rows, input.cycles)).toEqual(expected);
+    });
+  });
+});
+
+describe('R20: the pace of the current cycle', () => {
+  const pace = (cycles: CycleData[], movements: Movement[], today: string) =>
+    homePace({
+      cycles: cycles.map((c) => c.cycle),
+      movements: [...cycles.flatMap((c) => c.movements), ...movements],
+      canSpendCents: 31000,
+      today,
+    });
+
+  it('there is none before the first salary', () => {
+    expect(pace([], [expense(1000)], '2026-12-08')).toBeNull();
+  });
+
+  it('there is none when the date of the phone is before the salary', () => {
+    expect(pace([salary()], [], '2026-12-04')).toBeNull();
+    expect(pace([salary()], [], PAYDAY)?.dayNumber).toBe(1);
+  });
+
+  it('a new salary starts again at 0 €', () => {
+    const before = salary({ id: 1, date: '2026-11-05' });
+    const now = salary({ id: 2, date: PAYDAY });
+    const movements = [expense(5000, { date: '2026-12-04' }), expense(2000, { date: DAY })];
+    expect(pace([now, before], movements, DAY)).toMatchObject({
+      estimatedEnd: '2027-01-05',
+      dayNumber: 2,
+      spentCents: 2000,
+      lineEndCents: 33000,
     });
   });
 });

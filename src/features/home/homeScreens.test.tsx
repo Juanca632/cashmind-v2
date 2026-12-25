@@ -235,3 +235,148 @@ describe('the movements', () => {
     expect(await screen.findByText('Balance 1,110 €')).toBeTruthy();
   });
 });
+
+/** The example of R20: 700 € to spend since 25 Nov, 400 € still to save, and it is 8 Dec. */
+describe('the pace', () => {
+  beforeEach(async () => {
+    setToday('2026-12-08');
+    await seedRent();
+  });
+
+  const salary = () => record('salary', 200000, '2026-11-25');
+  const spend = (cents: number, date = '2026-12-01') => record('expense', cents, date);
+  const chart = () => screen.findByRole('image');
+  const dot = () => StyleSheet.flatten(screen.getByTestId('pace-dot').props.style).backgroundColor;
+
+  it('US1, R20: 390 € of 700 € on day 14 is too fast, ~19 € a day', async () => {
+    await salary();
+    await spend(39000);
+    await open();
+    expect(await screen.findByText("You're going fast")).toBeTruthy();
+    expect(screen.getByText('You can spend ~19 € a day until 25 Dec')).toBeTruthy();
+    expect(dot()).toBe(colors.goingFast);
+  });
+
+  it('US1: a refund of 60 € makes it only a little fast', async () => {
+    await salary();
+    await spend(39000);
+    await recordMovement(mockDb, {
+      kind: 'refund',
+      amountCents: 6000,
+      date: '2026-12-08',
+      note: '',
+      category: 'eating_out',
+    });
+    await open();
+    expect(await screen.findByText('A little fast')).toBeTruthy();
+    expect(screen.getByText('You can spend ~23 € a day until 25 Dec')).toBeTruthy();
+    expect(dot()).toBe(colors.aLittleFast);
+  });
+
+  it('US1: "Done for this cycle" moves the line: on track, ~44 € a day', async () => {
+    await salary();
+    await spend(39000);
+    await open();
+    await press('Done for this cycle');
+    expect(await screen.findByText('On track')).toBeTruthy();
+    expect(screen.getByText('You can spend ~44 € a day until 25 Dec')).toBeTruthy();
+    expect(dot()).toBe(colors.onTrack);
+  });
+
+  it('US1: moving money to savings while something is pending changes nothing', async () => {
+    await salary();
+    await spend(39000);
+    await createPocket(mockDb, 'Livret A');
+    const pocketId = (await listPockets(mockDb)).at(-1)!.id;
+    const move = { pocketId, direction: 'in' as const, amountCents: 25000, note: null };
+    await recordMove(mockDb, { ...move, date: '2026-12-08' });
+    await open();
+    expect(await screen.findByText('You can spend ~19 € a day until 25 Dec')).toBeTruthy();
+  });
+
+  it('US2, FR-008: the chart has both dates, the end of the line and a text', async () => {
+    await salary();
+    await spend(39000);
+    await open();
+    expect((await chart()).props.accessibilityLabel).toBe(
+      'Spending from 25 Nov to 8 Dec: 390 €. At a steady pace: 326.67 € today, 700 € on 25 Dec.',
+    );
+    expect(screen.getByText('25 Nov')).toBeTruthy();
+    expect(screen.getByText('25 Dec · 700 €')).toBeTruthy();
+  });
+
+  it('US2: the chart changes after recording an expense', async () => {
+    await salary();
+    await open();
+    const before = (await screen.findByTestId('pace-spent')).props.d;
+    await press('Add movement');
+    await type('Amount', '30');
+    await press('Eating out', 'radio');
+    await press('Save');
+    await screen.findByText('Balance 1,970 €');
+    expect(screen.getByTestId('pace-spent').props.d).not.toBe(before);
+  });
+
+  it('US3: over the plan is red, without an amount per day', async () => {
+    await salary();
+    await spend(75000);
+    await open();
+    expect(await screen.findByText("You're over your plan")).toBeTruthy();
+    expect(dot()).toBe(colors.goingFast);
+    expect(screen.queryByText(/a day|Nothing left/)).toBeNull();
+  });
+
+  it('US3: with 0 € left it says so', async () => {
+    await salary();
+    await spend(70000);
+    await open();
+    expect(await screen.findByText('Nothing left to spend until 25 Dec')).toBeTruthy();
+  });
+
+  it('the day before the estimated date it is what I can spend today', async () => {
+    setToday('2026-12-24');
+    await salary();
+    await spend(66000);
+    await open();
+    expect(await screen.findByText('You can spend ~40 € today')).toBeTruthy();
+  });
+
+  it.each([
+    { cents: 65000, status: 'On track', color: colors.onTrack },
+    { cents: 80000, status: "You're over your plan", color: colors.goingFast },
+  ])('US3: late, having spent $cents cents: $status', async ({ cents, status, color }) => {
+    setToday('2026-12-28');
+    await salary();
+    await spend(cents);
+    await open();
+    expect(await screen.findByText("Your salary hasn't arrived yet")).toBeTruthy();
+    expect(screen.getByText(status)).toBeTruthy();
+    expect(dot()).toBe(color);
+    expect(screen.queryByText(/a day/)).toBeNull();
+    // The line goes on flat until today.
+    expect(screen.getByText('28 Dec · 700 €')).toBeTruthy();
+    expect((await chart()).props.accessibilityLabel).toMatch(
+      /^Spending from 25 Nov to 28 Dec: .+ At a steady pace: 700 € on 25 Dec\.$/,
+    );
+  });
+
+  it('US3: a new salary starts the chart again', async () => {
+    setToday('2026-12-28');
+    await salary();
+    await spend(65000);
+    await record('salary', 200000, '2026-12-28');
+    await open();
+    expect((await chart()).props.accessibilityLabel).toMatch(
+      /^Spending from 28 Dec to 28 Dec: 0 €\./,
+    );
+    expect(screen.queryByText("Your salary hasn't arrived yet")).toBeNull();
+  });
+
+  it('FR-011: there is none before the first salary', async () => {
+    await spend(1000);
+    await open();
+    await canSpend();
+    expect(screen.queryByTestId('pace-dot')).toBeNull();
+    expect(screen.queryByRole('image')).toBeNull();
+  });
+});

@@ -1,11 +1,12 @@
 /**
- * The first screen: the three numbers, its warnings and the movements of the cycle
- * (R1, R2, R6, R8, R11, R15, R24). All amounts are integer cents.
+ * The first screen: the three numbers, its warnings, the pace and the movements of the cycle
+ * (R1, R2, R6, R8, R11, R15, R20, R24). All amounts are integer cents.
  */
 import { canSpend, freeBalance, totalBalance } from './balances';
 import { salaryCoversFixedCosts } from './cycles';
 import { rowDate, type ListRow } from './movementList';
 import { currentCycle } from './movementRules';
+import { spendingPace, type Pace } from './pace';
 import { cycleSavings, type CycleSavings } from './savings';
 import type { Cycle, IsoDate, Movement, Pocket } from './types';
 
@@ -60,4 +61,23 @@ export function homeSummary({ cycles, movements, pockets, startDate }: HomeInput
 export function rowsOfCycle(rows: readonly ListRow[], cycles: readonly Cycle[]): ListRow[] {
   const cycle = currentCycle(cycles);
   return cycle ? rows.filter((row) => rowDate(row) >= cycle.startDate) : [...rows];
+}
+
+export interface HomePaceInput {
+  cycles: readonly Cycle[];
+  movements: readonly Movement[];
+  /** R6, from `homeSummary`. */
+  canSpendCents: number;
+  today: IsoDate;
+}
+
+/**
+ * R20: the pace of the current cycle. `null` before the first salary, and while the date of the
+ * phone is before the cycle.
+ */
+export function homePace({ cycles, movements, canSpendCents, today }: HomePaceInput): Pace | null {
+  const cycle = currentCycle(cycles);
+  if (!cycle || today < cycle.startDate) return null;
+  const range = { start: cycle.startDate, nextStart: null };
+  return spendingPace({ movements, range, today, canSpendCents });
 }

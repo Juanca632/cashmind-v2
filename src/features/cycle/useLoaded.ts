@@ -8,7 +8,7 @@ import { usePaymentRuns } from './AutomaticPayments';
 
 /**
  * The data of a screen: `null` until it loads. Loads again every time the screen is shown, for
- * example when a form closes, and after automatic payments. `load` must be a stable function.
+ * example when a form closes, after automatic payments and on a new day. `load` must be a stable function.
  */
 export function useLoaded<T>(load: (db: Db) => Promise<T>): {
   data: T | null;
@@ -29,7 +29,7 @@ export function useLoaded<T>(load: (db: Db) => Promise<T>): {
       return () => {
         active = false;
       };
-      // `runs` is not read: a new value means that there are new payments to load.
+      // `runs` is not read: a new value means that there are new payments or a new day.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [db, load, runs]),
   );

@@ -6,10 +6,10 @@ Screens and components, one folder per feature (e.g. `movements/`, `plan/`, `sav
 - When one action writes several things, it goes in a use case (e.g. `movements/movementUseCases.ts`) with a single transaction. Only use cases open transactions, with `inTransaction`, because expo-sqlite cannot nest them or run two at once.
 - Automatic payments live in `cycle/`. After changing a salary, a payment or what is set aside, a use case calls `settle` in the same transaction.
 - Before changing a movement, `movements/movementUseCases.ts` asks `checkChange` (in `domain/`) whether a savings pocket or the free balance would be short. Moves to savings are edited and deleted there too.
-- `home/` is the first screen. It shares the rows of `movements/MovementRows.tsx` with the full list, and gets every number and warning from `homeSummary` (in `domain/`).
+- `home/` is the first screen. It shares the rows of `movements/MovementRows.tsx` with the full list, and gets every number and warning from `homeSummary` (in `domain/`). `home/Pace.tsx` draws the pace: the status, the sentence and the points of the chart, from 0 to 1, come from `domain/pace.ts`.
 - `start/` is the first run. `StartProvider` reads the start date before anything shows, and `src/app/_layout.tsx` keeps every other route closed until there is one. Opening balances are only changed there: the movement forms refuse them.
 - A form with a date passes `useFirstDate()` (in `shared/`) to `validateMovement` or `validateFixedCost`: nothing is dated before the start date (R18). The use cases check it again.
-- Screens load their data with `useLoaded`, which also loads it again after automatic payments.
+- Screens load their data with `useLoaded`, which also loads it again after automatic payments and on a new day.
 - No: money calculations, even simple ones like `balance - reserved`.
 - Route files in `src/app/` stay thin and render screens from here.
 

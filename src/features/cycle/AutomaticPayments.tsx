@@ -7,7 +7,10 @@ import { StartDate } from '../shared/startDate';
 import { today } from '../shared/today';
 import { payDueFixedCosts } from './cycleUseCases';
 
-/** Changes each time automatic payments are recorded, so that the open screen loads again. */
+/**
+ * Changes each time automatic payments are recorded, and on a new day (the pace depends on the
+ * date), so that the open screen loads again.
+ */
 const PaymentRuns = createContext(0);
 
 export const usePaymentRuns = () => use(PaymentRuns);
@@ -31,11 +34,15 @@ export function AutomaticPayments({ children }: { children: ReactNode }) {
     if (!isSetUp) return;
     let active = true;
     let midnight: ReturnType<typeof setTimeout>;
+    let lastDay = today();
 
     async function pay() {
+      const day = today();
+      let changed = day !== lastDay;
+      lastDay = day;
       try {
-        const recorded = await payDueFixedCosts(db, today());
-        if (active && recorded > 0) setRuns((n) => n + 1);
+        const recorded = await payDueFixedCosts(db, day);
+        if (recorded > 0) changed = true;
       } catch {
         // Nothing was saved, and the next run tries again: the app is still usable.
         if (active) {
@@ -45,7 +52,9 @@ export function AutomaticPayments({ children }: { children: ReactNode }) {
           );
         }
       }
-      if (active) setReady(true);
+      if (!active) return;
+      if (changed) setRuns((n) => n + 1);
+      setReady(true);
     }
 
     function waitForMidnight() {

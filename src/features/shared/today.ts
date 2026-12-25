@@ -26,6 +26,11 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** '2026-12-05' → '5 Dec 2026' */
 export function formatDate(date: IsoDate): string {
-  const [year, month, day] = date.split('-').map(Number);
-  return `${day} ${MONTHS[month - 1]} ${year}`;
+  return `${formatDay(date)} ${Number(date.slice(0, 4))}`;
+}
+
+/** '2026-12-05' → '5 Dec' */
+export function formatDay(date: IsoDate): string {
+  const [, month, day] = date.split('-').map(Number);
+  return `${day} ${MONTHS[month - 1]}`;
 }

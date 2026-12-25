@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { spendingPace } from './pace';
+import { paceChart, spendingPace } from './pace';
 import type { PaceInput } from './pace';
 import type { Category, CycleRange, IsoDate, Movement } from './types';
 import { CATEGORIES } from './types';
@@ -316,6 +316,174 @@ describe('Edge case: the salary does not arrive, or arrives late', () => {
     const p = spendingPace(input({ today: '2026-12-24' }));
     expect(p.salaryLate).toBe(false);
     expect(p.perDayCents).not.toBeNull();
+  });
+});
+
+describe('R20: a negative can spend and a late salary never look fine', () => {
+  const spent = (cents: number, can: number, today: IsoDate) =>
+    spendingPace(input({ today, movements: [expense('2026-12-01', cents)], canSpendCents: can }));
+
+  it('R20: spent 800 €, can spend −100 €, 3 days late: the line stays at 700 €, red', () => {
+    const p = spent(80000, -10000, '2026-12-28');
+    expect(p.expectedCents).toBe(70000);
+    expect(p.status).toBe('red');
+    expect(p.overspent).toBe(true);
+  });
+
+  it('R20: spent 650 €, can spend 50 €, 3 days late: green', () => {
+    const p = spent(65000, 5000, '2026-12-28');
+    expect(p.expectedCents).toBe(70000);
+    expect(p.status).toBe('green');
+    expect(p.overspent).toBe(false);
+  });
+
+  it('R20: last day, spent 700.01 € and can spend −0.01 €: red', () => {
+    expect(spent(70001, -1, '2026-12-24').status).toBe('red');
+  });
+
+  it('R20: refunds above the spending do not hide a negative can spend', () => {
+    const p = spendingPace(
+      input({ movements: [refund('2026-12-01', 6000)], canSpendCents: -5000 }),
+    );
+    expect(p.status).toBe('red');
+    expect(p.perDayCents).toBeNull();
+  });
+});
+
+describe('R20: the date of the phone goes back after recording an expense', () => {
+  it('the expense still counts, as spent today', () => {
+    const p = spendingPace(
+      input({ today: '2026-12-07', movements: [expense('2026-12-08', 39000)] }),
+    );
+    expect(p.lineEndCents).toBe(70000);
+    expect(p.status).toBe('red');
+    expect(p.points.at(-1)).toEqual({ date: '2026-12-07', spentCents: 39000 });
+  });
+});
+
+describe('F7: the sentence that goes with the status', () => {
+  const allowance = (canSpendCents: number, today: IsoDate = '2026-12-08') =>
+    spendingPace(input({ today, canSpendCents })).allowance;
+
+  it.each([
+    ['R20: 310 € / 16 days: ~19 €', 31000, { kind: 'per_day', cents: 1900 }],
+    ['refund of 60 €: 370 € / 16: ~23 €', 37000, { kind: 'per_day', cents: 2300 }],
+    ['"Done" with 400 € pending: 710 € / 16: ~44 €', 71000, { kind: 'per_day', cents: 4400 }],
+    ['other income 50 €: 360 € / 16: ~22 €', 36000, { kind: 'per_day', cents: 2200 }],
+    ['exactly 1 € a day', 1600, { kind: 'per_day', cents: 100 }],
+    ['below 1 € it keeps the cents: 5 € / 16: 0.31 €', 500, { kind: 'per_day', cents: 31 }],
+    ['one cent a day', 16, { kind: 'per_day', cents: 1 }],
+    ['less than one cent a day', 15, { kind: 'nothing' }],
+    ['0 €', 0, { kind: 'nothing' }],
+    ['−50 €', -5000, { kind: 'overspent' }],
+  ])('%s', (_name, canSpendCents, expected) => {
+    expect(allowance(canSpendCents)).toEqual(expected);
+  });
+
+  it('on the last day it is all that is left', () => {
+    expect(allowance(4075, '2026-12-24')).toEqual({ kind: 'last_day', cents: 4000 });
+    expect(allowance(75, '2026-12-24')).toEqual({ kind: 'last_day', cents: 75 });
+    expect(allowance(0, '2026-12-24')).toEqual({ kind: 'nothing' });
+  });
+
+  it.each([5000, 0, -5000])('late with can spend %d: only says that it is late', (cents) => {
+    expect(allowance(cents, '2026-12-25')).toEqual({ kind: 'late' });
+  });
+});
+
+describe('F7: the chart', () => {
+  const chart = (over: Partial<PaceInput>) => paceChart(spendingPace(input(over)));
+
+  it('R20: 390 € of 700 € on day 14 of 30', () => {
+    const { spent, line, endDate } = chart({ movements: [expense('2026-12-01', 39000)] });
+    expect(endDate).toBe('2026-12-25');
+    expect(line).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 1 },
+    ]);
+    // The start, and one point per day.
+    expect(spent).toHaveLength(15);
+    expect(spent[0]).toEqual({ x: 0, y: 0 });
+    expect(spent[6]).toEqual({ x: 6 / 30, y: 0 });
+    expect(spent[7]).toEqual({ x: 7 / 30, y: 39000 / 70000 });
+    expect(spent[14]).toEqual({ x: 14 / 30, y: 39000 / 70000 });
+  });
+
+  it('the first day is one segment', () => {
+    const { spent } = chart({
+      today: '2026-11-25',
+      movements: [expense('2026-11-25', 6000)],
+      canSpendCents: 64000,
+    });
+    expect(spent).toEqual([
+      { x: 0, y: 0 },
+      { x: 1 / 30, y: 6000 / 70000 },
+    ]);
+  });
+
+  it('spending more than the plan: the spending is the top, and the line ends below', () => {
+    const { spent, line } = chart({
+      movements: [expense('2026-12-01', 80000)],
+      canSpendCents: -10000,
+    });
+    expect(spent.at(-1)!.y).toBe(1);
+    expect(line.at(-1)).toEqual({ x: 1, y: 70000 / 80000 });
+  });
+
+  it('a peak before a refund also fits', () => {
+    const { spent, line } = chart({
+      movements: [expense('2026-12-01', 80000), refund('2026-12-03', 70000)],
+      canSpendCents: 10000,
+    });
+    expect(Math.max(...spent.map(({ y }) => y))).toBe(1);
+    expect(line.at(-1)!.y).toBe(20000 / 80000);
+  });
+
+  it('late: it reaches today, and the line goes on flat', () => {
+    const { spent, line, endDate } = chart({
+      today: '2026-12-28',
+      movements: [expense('2026-12-01', 65000)],
+      canSpendCents: 5000,
+    });
+    expect(endDate).toBe('2026-12-28');
+    expect(line).toEqual([
+      { x: 0, y: 0 },
+      { x: 30 / 34, y: 1 },
+      { x: 1, y: 1 },
+    ]);
+    expect(spent.at(-1)).toEqual({ x: 1, y: 65000 / 70000 });
+  });
+
+  it('amounts below 0 are drawn at 0, and nothing at all is not divided by 0', () => {
+    const below = chart({ movements: [refund('2026-12-01', 6000)], canSpendCents: 1000 });
+    const nothing = chart({ canSpendCents: 0 });
+    for (const { spent, line } of [below, nothing]) {
+      expect([...spent, ...line].every(({ y }) => y === 0)).toBe(true);
+    }
+  });
+});
+
+describe('F7: properties of the status and the chart', () => {
+  it('SC-003: never green or yellow below 0; the spending is over the line unless green', () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      const rnd = mulberry32(seed);
+      const int = (n: number) => Math.floor(rnd() * n);
+      const todayOffset = int(45);
+      const movements = Array.from({ length: int(12) }, () =>
+        (rnd() < 0.8 ? expense : refund)(dayOf(int(todayOffset + 1)), 1 + int(30000)),
+      );
+      const canSpendCents = int(150000) - 50000;
+      const p = spendingPace(input({ today: dayOf(todayOffset), movements, canSpendCents }));
+      if (canSpendCents < 0) expect({ seed, v: p.status }).toEqual({ seed, v: 'red' });
+      const { spent, line } = paceChart(p);
+      const points = [...spent, ...line];
+      const inside = points.every(({ x, y }) => x >= 0 && x <= 1 && y >= 0 && y <= 1);
+      expect({ seed, inside }).toEqual({ seed, inside: true });
+      if (canSpendCents < 0 || p.lineEndCents <= 0) continue;
+      const now = spent.at(-1)!;
+      const over = now.y > line[1].y * Math.min(1, now.x / line[1].x) + 1e-9;
+      expect({ seed, over }).toEqual({ seed, over: p.status !== 'green' });
+    }
   });
 });
 

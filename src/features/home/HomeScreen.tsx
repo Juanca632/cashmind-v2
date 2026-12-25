@@ -15,15 +15,11 @@ import { formatDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
 import { useOpenPlanAfterSetup } from '../start/StartProvider';
 import { loadHome, type HomeData } from './homeUseCases';
+import { PaceChartView, PaceSummary } from './Pace';
+import { MAX_TEXT_SCALE } from './textScale';
 
 /**
- * How much the text around the list can grow with the phone's setting. Without a limit, the
- * three numbers do not fit on one screen (FR-001) and the others look as big as can spend (FR-002).
- */
-const MAX_TEXT_SCALE = 1.5;
-
-/**
- * R15: what I can spend, the balance, what is still to save, and the movements of this cycle.
+ * R15, R20: what I can spend, the pace, the balance, what is still to save, and the movements of this cycle.
  * Screens open with `navigate`, not `push`, so that a double tap does not open two.
  */
 export function HomeScreen() {
@@ -63,7 +59,8 @@ export function HomeScreen() {
 }
 
 function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unknown> }) {
-  const { balanceCents, canSpendCents, overspent, savings, savingsPending, salaryTooLow } = data;
+  const { balanceCents, canSpendCents, overspent, savings, savingsPending, salaryTooLow, pace } =
+    data;
   const startDate = use(StartDate);
   return (
     <>
@@ -80,6 +77,7 @@ function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unkno
         >
           {formatEuros(canSpendCents)}
         </Text>
+        {pace ? <PaceSummary pace={pace.pace} /> : null}
         {salaryTooLow ? (
           <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={[styles.text, styles.overspent]}>
             Your salary does not cover your fixed costs
@@ -101,6 +99,7 @@ function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unkno
           </Text>
         ) : null}
         {savingsPending ? <DoneButton onDone={onDone} /> : null}
+        {pace ? <PaceChartView {...pace} /> : null}
       </View>
       <View style={styles.links}>
         <LinkButton title="Plan" onPress={() => router.navigate('/plan')} />

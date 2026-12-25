@@ -142,6 +142,29 @@ describe('paying automatically', () => {
     expect(await screen.findByText('Rent')).toBeTruthy();
   });
 
+  it('F7: a new day refreshes the first screen, also without anything to pay', async () => {
+    jest.setSystemTime(toLocalDate('2026-12-08'));
+    await recordMovement(mockDb, {
+      kind: 'salary',
+      amountCents: 70000,
+      date: '2026-11-25',
+      category: null,
+      note: null,
+    });
+    await open();
+    expect(await screen.findByText('You can spend ~43 € a day until 25 Dec')).toBeTruthy();
+
+    // Coming back on another day.
+    await act(async () => changeAppState('background'));
+    jest.setSystemTime(toLocalDate('2026-12-20'));
+    await act(async () => changeAppState('active'));
+    expect(await screen.findByText('You can spend ~175 € a day until 25 Dec')).toBeTruthy();
+
+    // Midnight with the app open.
+    await act(async () => jest.advanceTimersByTime(24 * 60 * 60 * 1000));
+    expect(await screen.findByText('You can spend ~233 € a day until 25 Dec')).toBeTruthy();
+  });
+
   it('keeps what I am typing when payments are recorded', async () => {
     await seedRent(inDays(1));
     await open();
