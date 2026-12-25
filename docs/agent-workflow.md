@@ -53,6 +53,14 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **F7 (#15):**
+  - No new pattern. `rule-test-writer` was not used: `pace.ts` already had its logic from #8, and that agent must not see one. The main session wrote the tests first, and 28 of them failed as expected.
+  - Writing the spec was the best check: running its examples through the code of #8 showed a late salary with 100 € too much spent as 🟢. That code had independent tests and had passed two reviews; nobody had asked it that question.
+  - `/code-review high` (about 157k tokens, 168 s) found one real problem: if the date of the phone goes back, an expense already recorded left the pace but not can spend, and the status was 🟢. It got a failing test before its fix.
+  - `constitution-reviewer` (about 92k tokens, 59 s) found no violation. One of its questions led to a fix: with a late salary, the text for screen readers did not say up to which day the chart goes.
+  - `ui-verifier` (about 49k tokens, 272 s) matched 18 cases with the spec, against 209k tokens and 13 min in F6. The difference was a ready script that seeds a case and takes its screenshot.
+  - Seventeen of eighteen planted bugs were caught, with a passing baseline. The other one only makes the screen load again more often than needed.
+
 - **F6 (#14):**
   - `/code-review high` (about 231k tokens, 207 s) found four real problems that 974 green tests had missed. The worst one: "Continue" in the setup threw away a savings % that I had typed, so the first cycle would have opened with 0 %. Each one got a failing test before its fix.
   - `constitution-reviewer` (about 153k tokens, 85 s) found one of them too, payments recorded before I choose what to do with my data, plus a task of the plan that nobody had done (T018) and an error that moved to another row.

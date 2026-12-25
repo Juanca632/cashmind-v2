@@ -9,4 +9,8 @@ export const colors = {
   onPrimary: '#FFFFFF',
   moneyIn: '#166534',
   danger: '#B42318',
+  // R20: the dot of the pace. Always next to words.
+  onTrack: '#15803D',
+  aLittleFast: '#D97706',
+  goingFast: '#B42318',
 };
