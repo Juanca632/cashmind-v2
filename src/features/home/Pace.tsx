@@ -7,7 +7,7 @@ import type { ChartPoint, Pace, PaceChart } from '@/domain/pace';
 
 import { colors } from '../colors';
 import { formatDay } from '../shared/today';
-import { MAX_TEXT_SCALE } from './textScale';
+import { MAX_TEXT_SCALE } from '../shared/textScale';
 
 const STATUS = {
   green: { text: 'On track', color: colors.onTrack },

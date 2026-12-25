@@ -1,8 +1,8 @@
 /**
  * @jest-environment node
  */
-import { spendingByCategory } from './categories';
-import type { Category, CycleRange, IsoDate, Movement } from './types';
+import { cycleSpending, spendingByCategory } from './categories';
+import type { Category, Cycle, CycleRange, IsoDate, Movement } from './types';
 import { CATEGORIES } from './types';
 
 const RANGE: CycleRange = { start: '2026-12-04', nextStart: '2027-01-04' };
@@ -77,8 +77,6 @@ describe('R14: refunds', () => {
   });
 
   it('R14: a refund bigger than the spending leaves a negative total', () => {
-    // AMBIGUOUS: R14 does not say whether a category may go below 0 (refund in a later cycle than its expense).
-    // Literal reading: plain subtraction, no clamping at 0.
     const r = spendingByCategory([refund('2026-12-11', 2500, 'health')], RANGE);
     expect(r.health).toBe(-2500);
   });
@@ -193,6 +191,139 @@ describe('R21, D1: history before the start date counts in statistics', () => {
     const m = [expense('2026-12-03', 700, 'health')];
     expect(spendingByCategory(m, NOVEMBER).health).toBe(700);
     expect(spendingByCategory(m, RANGE).health).toBe(0);
+  });
+});
+
+describe('F8: the spending of the current cycle', () => {
+  const cycle = (id: number, startDate: IsoDate): Cycle => ({
+    id,
+    salaryMovementId: id,
+    startDate,
+    savingsPercent: 20,
+    goalCents: 40000,
+    fixedReservedCents: 90000,
+    savingsDone: false,
+  });
+  const SAVINGS_POCKET = 9;
+  /** The example of the spec. */
+  const EXAMPLE = [
+    expense('2026-12-05', 70000, 'housing', { fromPocketId: FIXED_POCKET, fixedPaymentId: 1 }),
+    expense('2026-12-06', 12000, 'groceries'),
+    expense('2026-12-07', 6000, 'eating_out'),
+    refund('2026-12-08', 3000, 'eating_out'),
+    expense('2026-12-09', 45000, 'transport', { fromPocketId: SAVINGS_POCKET }),
+  ];
+  const spending = (movements: Movement[], cycles = [cycle(1, '2026-12-04')]) =>
+    cycleSpending({ cycles, movements, startDate: '2026-11-20' });
+  const amounts = (movements: Movement[]) =>
+    spending(movements).rows.map((r) => [r.category, r.amountCents]);
+
+  it('R14, R22, R26: the example, the largest first, with its total', () => {
+    expect(spending(EXAMPLE)).toEqual({
+      since: '2026-12-04',
+      totalCents: 130000,
+      rows: [
+        { category: 'housing', amountCents: 70000, share: 1 },
+        { category: 'transport', amountCents: 45000, share: 45 / 70 },
+        { category: 'groceries', amountCents: 12000, share: 12 / 70 },
+        { category: 'eating_out', amountCents: 3000, share: 3 / 70 },
+      ],
+    });
+  });
+
+  it('400 € more of groceries goes above Transport', () => {
+    expect(amounts([...EXAMPLE, expense('2026-12-10', 40000, 'groceries')]).slice(0, 3)).toEqual([
+      ['housing', 70000],
+      ['groceries', 52000],
+      ['transport', 45000],
+    ]);
+  });
+
+  it('R14: a category that was paid back in full is not listed', () => {
+    const { rows, totalCents } = spending([...EXAMPLE, refund('2026-12-10', 3000, 'eating_out')]);
+    expect(rows.map((r) => r.category)).toEqual(['housing', 'transport', 'groceries']);
+    expect(totalCents).toBe(127000);
+  });
+
+  it('R14: shoes of November, refund 25 € in December: −25 €, last and without a bar', () => {
+    const { rows, totalCents } = spending([
+      ...EXAMPLE,
+      expense('2026-11-28', 2500, 'other'),
+      refund('2026-12-10', 2500, 'other'),
+    ]);
+    expect(rows.at(-1)).toEqual({ category: 'other', amountCents: -2500, share: null });
+    expect(totalCents).toBe(127500);
+  });
+
+  it('with only refunds there are no bars', () => {
+    const { rows } = spending([
+      refund('2026-12-10', 2500, 'other'),
+      refund('2026-12-10', 1000, 'health'),
+    ]);
+    expect(rows).toEqual([
+      { category: 'health', amountCents: -1000, share: null },
+      { category: 'other', amountCents: -2500, share: null },
+    ]);
+  });
+
+  it('R22: on a tie, the order of the list of categories', () => {
+    const tied = [
+      expense('2026-12-10', 1000, 'other'),
+      expense('2026-12-10', 1000, 'groceries'),
+      expense('2026-12-10', 1000, 'health'),
+    ];
+    expect(amounts(tied).map(([category]) => category)).toEqual(['groceries', 'health', 'other']);
+  });
+
+  it('R2: only the current cycle counts, in any order', () => {
+    const cycles = [cycle(2, '2026-12-08'), cycle(1, '2026-12-04')];
+    const { since, rows } = spending(EXAMPLE, cycles);
+    expect(since).toBe('2026-12-08');
+    expect(rows.map((r) => [r.category, r.amountCents])).toEqual([
+      ['transport', 45000],
+      ['eating_out', -3000],
+    ]);
+  });
+
+  it('R18: before the first salary it counts from the start date', () => {
+    const { since, totalCents } = spending(
+      [
+        expense('2026-11-20', 1000, 'other'),
+        expense('2026-12-01', 500, 'other'),
+        // Imported history (R21).
+        expense('2026-11-19', 9000, 'other'),
+      ],
+      [],
+    );
+    expect(since).toBe('2026-11-20');
+    expect(totalCents).toBe(1500);
+  });
+
+  it('nothing spent: no rows and 0 €', () => {
+    expect(spending([])).toEqual({ since: '2026-12-04', totalCents: 0, rows: [] });
+  });
+
+  it('SC-003: the rows add up to the total and are in order', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const rnd = mulberry32(seed);
+      const int = (n: number) => Math.floor(rnd() * n);
+      const movements = Array.from({ length: int(20) }, () =>
+        (rnd() < 0.6 ? expense : refund)(
+          dayOf(int(60)),
+          1 + int(50000),
+          CATEGORIES[int(CATEGORIES.length)],
+        ),
+      );
+      const { rows, totalCents } = spending(movements);
+      const list = rows.map((r) => r.amountCents);
+      expect({ seed, v: list.reduce((a, b) => a + b, 0) }).toEqual({ seed, v: totalCents });
+      expect({ seed, list }).toEqual({ seed, list: [...list].sort((a, b) => b - a) });
+      expect({ seed, zero: list.includes(0) }).toEqual({ seed, zero: false });
+      for (const { amountCents, share } of rows) {
+        const ok = amountCents < 0 ? share === null : share! > 0 && share! <= 1;
+        expect({ seed, ok }).toEqual({ seed, ok: true });
+      }
+    }
   });
 });
 

@@ -16,7 +16,7 @@ import { useFormAction } from '../shared/useFormAction';
 import { useOpenPlanAfterSetup } from '../start/StartProvider';
 import { loadHome, type HomeData } from './homeUseCases';
 import { PaceChartView, PaceSummary } from './Pace';
-import { MAX_TEXT_SCALE } from './textScale';
+import { MAX_TEXT_SCALE } from '../shared/textScale';
 
 /**
  * R15, R20: what I can spend, the pace, the balance, what is still to save, and the movements of this cycle.
@@ -104,6 +104,7 @@ function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unkno
       <View style={styles.links}>
         <LinkButton title="Plan" onPress={() => router.navigate('/plan')} />
         <LinkButton title="Savings" onPress={() => router.navigate('/savings')} />
+        <LinkButton title="Spending" onPress={() => router.navigate('/spending')} />
         <LinkButton title="All movements" onPress={() => router.navigate('/movements')} />
       </View>
     </>
@@ -157,9 +158,9 @@ const styles = StyleSheet.create({
   reminder: { paddingTop: 8, fontSize: 16, textAlign: 'center', color: colors.textMuted },
   canSpend: { fontSize: 56, fontWeight: 'bold', color: colors.text },
   overspent: { color: colors.danger },
-  // With large text, the links go to a second line.
+  // The four links fit in one line on a small phone. With large text, they go to a second one.
   links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
   linkText: { fontSize: 16, fontWeight: '600', color: colors.primary },
   empty: { paddingVertical: 48, textAlign: 'center', fontSize: 16, color: colors.textMuted },
   footer: { paddingHorizontal: 16, paddingTop: 12 },

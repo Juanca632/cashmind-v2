@@ -17,7 +17,7 @@ See [docs/architecture.md](../../docs/architecture.md).
 | `balances.ts`      | Total, free and pocket balances; can spend                                            | R1, R6, R8, R9, D1, D3                       |
 | `cycles.ts`        | Open a cycle, fixed costs reserve, goal, pending savings, plan check                  | R2–R5, R11, R13, R17, R19, R23, R24, R26, D2 |
 | `pace.ts`          | Spending pace chart, 🟢🟡🔴 status, "~X € a day"                                      | R20, R22                                     |
-| `categories.ts`    | Spending by category for the statistics                                               | R14, R22                                     |
+| `categories.ts`    | Spending by category: the list of the cycle, its total and its bars                   | R14, R22                                     |
 | `money.ts`         | Read euros typed by the user and show cents as text                                   | —                                            |
 | `movementRules.ts` | What can be saved, the effect of a correction, the current cycle                      | R12, R18, R22, R27, R28, D3                  |
 | `fixedPayments.ts` | When fixed costs are due and where each payment takes its money from                  | R5, R17, D2, D3                              |
