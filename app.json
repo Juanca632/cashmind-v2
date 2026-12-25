@@ -31,7 +31,13 @@
           "imageWidth": 76
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "CashMind uses Face ID to lock the app."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

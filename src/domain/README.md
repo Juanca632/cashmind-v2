@@ -26,3 +26,4 @@ See [docs/architecture.md](../../docs/architecture.md).
 | `home.ts`          | The first screen: its three numbers, its warnings, the pace and the rows of the cycle | R1, R2, R6, R8, R11, R15, R20, R24           |
 | `start.ts`         | The first run: start date, opening balances, their total and effect                   | R1, R10, R18, R27, R28, D1, D3               |
 | `planRules.ts`     | What a fixed cost needs, the savings % as typed, the last salary                      | R17, R18, R22, R23                           |
+| `appLock.ts`       | Whether the app locks when I come back                                                | R25                                          |

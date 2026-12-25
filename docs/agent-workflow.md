@@ -53,6 +53,13 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **F12 (#17):**
+  - No new pattern. `rule-test-writer` was not used: the only rule is one comparison, and the rest is the order of events of the phone. `ui-verifier` was not used either: the main session looked at the few screens itself.
+  - `/code-review high` ran twice. The first one (about 168k tokens, 250 s) found six real problems that 43 green tests and 22 caught planted bugs had missed, all in the order of events: for example, leaving at the same moment as unlocking left the app open for hours. The component was written again, so it was reviewed again (about 150k tokens, 221 s): three more. One of them, cancelling the PIN hours later showed the money, was something the main session had looked at and dismissed.
+  - `constitution-reviewer` (about 109k tokens, 175 s) found three of the same problems on its own, and that the 60 s rule belonged in `domain/`.
+  - Planted bugs that survived after the second version pointed at code that was not needed. Removing it was better than testing it.
+  - The tests answer for the phone, so they only prove the orders of events that somebody thought of. The real fingerprint and PIN are checked by hand.
+
 - **F8 (#16):**
   - No new pattern, and again the main session wrote the tests first, because `categories.ts` already had logic.
   - `ui-verifier` (about 38k tokens, 218 s) found the only real problem: with the largest text, a very large amount broke in the middle of the number. A look at the first screen before calling it had already found that the fourth link went to a second line.

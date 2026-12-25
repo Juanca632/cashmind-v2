@@ -5,6 +5,8 @@ import { use } from 'react';
 
 import { DATABASE_NAME, initDatabase } from '@/data/openDatabase';
 import { AutomaticPayments } from '@/features/cycle/AutomaticPayments';
+import { AppLock } from '@/features/lock/AppLock';
+import { SettingsButton } from '@/features/settings/SettingsButton';
 import { StartDate } from '@/features/shared/startDate';
 import { StartProvider } from '@/features/start/StartProvider';
 
@@ -15,11 +17,13 @@ export default function RootLayout() {
   return (
     <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
       <StatusBar style="dark" />
-      <StartProvider>
-        <AutomaticPayments>
-          <Screens />
-        </AutomaticPayments>
-      </StartProvider>
+      <AppLock>
+        <StartProvider>
+          <AutomaticPayments>
+            <Screens />
+          </AutomaticPayments>
+        </StartProvider>
+      </AppLock>
     </SQLiteProvider>
   );
 }
@@ -31,7 +35,10 @@ function Screens() {
     // On iOS, screens would start under the header.
     <Stack screenOptions={{ headerTransparent: false }}>
       <Stack.Protected guard={isSetUp} redirectTo="setup">
-        <Stack.Screen name="index" options={{ title: 'CashMind' }} />
+        <Stack.Screen
+          name="index"
+          options={{ title: 'CashMind', headerRight: () => <SettingsButton /> }}
+        />
         <Stack.Screen name="movements/index" options={{ title: 'All movements' }} />
         <Stack.Screen
           name="movements/new"
@@ -55,6 +62,7 @@ function Screens() {
           options={{ title: 'Edit fixed cost', presentation: 'modal' }}
         />
         <Stack.Screen name="spending" options={{ title: 'Spending' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="savings/index" options={{ title: 'Savings' }} />
         <Stack.Screen name="savings/new" options={{ title: 'New pocket', presentation: 'modal' }} />
         <Stack.Screen name="savings/[id]/index" options={{ title: 'Pocket' }} />
