@@ -40,6 +40,7 @@ function mv(over: Partial<Movement> = {}): Movement {
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
     cycleId: null,
     ...over,
   };
@@ -394,6 +395,7 @@ describe('balanceEffect', () => {
           note: null,
           fixedExpenseId: null,
           fixedPaymentId: null,
+          budgetId: null,
           cycleId: null,
         };
       };

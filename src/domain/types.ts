@@ -56,6 +56,8 @@ export interface Movement {
   fixedExpenseId: number | null;
   /** The payment this movement is part of: up to two expenses and a transfer (R17, D3). */
   fixedPaymentId: number | null;
+  /** The budget this movement pays: up to two expenses and a transfer (R16, D3). */
+  budgetId: number | null;
   /** Set when a cycle created this movement (D2). */
   cycleId: number | null;
 }

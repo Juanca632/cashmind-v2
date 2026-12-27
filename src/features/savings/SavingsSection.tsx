@@ -1,50 +1,61 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import { formatEuros } from '@/domain/money';
 import type { CycleSavings, PocketSummary } from '@/domain/savings';
 
 import { colors } from '../colors';
-import { useLoaded } from '../cycle/useLoaded';
-import { FormScreen, PrimaryButton, SecondaryButton } from '../shared/formControls';
+import { PocketRow } from '../pockets/PocketRow';
+import { PrimaryButton, SecondaryButton } from '../shared/formControls';
+import { SummaryCard } from '../shared/SummaryCard';
 import { useFormAction } from '../shared/useFormAction';
-import { loadSavings, setSavingsDone } from './savingsUseCases';
+import { setSavingsDone, type SavingsData } from './savingsUseCases';
 
-/** The savings pockets, their total, and the goal of this cycle (R10, R11). */
-export function SavingsScreen() {
-  const { data, reload } = useLoaded(loadSavings);
+interface Props {
+  data: SavingsData;
+  onChanged: () => Promise<unknown>;
+}
 
-  if (!data) return null;
+const openPocket = (id: number) =>
+  router.navigate({ pathname: '/savings/[id]', params: { id: String(id) } });
 
+/** The open savings pockets, their total, and the goal of this cycle (R10, R11). */
+export function SavingsSection({ data, onChanged }: Props) {
   return (
-    <FormScreen>
-      <View style={styles.summary}>
-        <Text style={styles.detail}>Total savings</Text>
-        <Text style={styles.total}>{formatEuros(data.totalCents)}</Text>
-      </View>
-      <CycleGoal cycle={data.cycle} onChanged={reload} />
+    <>
+      <SummaryCard title="Total savings" amountCents={data.totalCents} />
+      <CycleGoal cycle={data.cycle} onChanged={onChanged} />
       <View>
-        <Text style={styles.heading}>Your pockets</Text>
+        <Text style={styles.heading}>Savings pockets</Text>
         {data.open.length === 0 ? (
           <Text style={[styles.detail, styles.empty]}>
             No pockets yet. Create one to start saving.
           </Text>
         ) : (
-          data.open.map((summary) => <PocketRow key={summary.pocket.id} summary={summary} />)
+          data.open.map((summary) => <Row key={summary.pocket.id} summary={summary} />)
         )}
       </View>
-      <PrimaryButton title="New pocket" onPress={() => router.navigate('/savings/new')} />
-      {data.closed.length > 0 ? (
-        <View>
-          <Text style={styles.heading}>Closed</Text>
-          {data.closed.map((summary) => (
-            <PocketRow key={summary.pocket.id} summary={summary} />
-          ))}
-        </View>
-      ) : null}
-    </FormScreen>
+      <PrimaryButton title="New savings pocket" onPress={() => router.navigate('/savings/new')} />
+    </>
   );
+}
+
+/** The closed savings pockets, or nothing. */
+export function ClosedPockets({ closed }: { closed: PocketSummary[] }) {
+  if (closed.length === 0) return null;
+  return (
+    <View>
+      <Text style={styles.heading}>Closed savings pockets</Text>
+      {closed.map((summary) => (
+        <Row key={summary.pocket.id} summary={summary} />
+      ))}
+    </View>
+  );
+}
+
+function Row({ summary }: { summary: PocketSummary }) {
+  return <PocketRow summary={summary} onPress={() => openPocket(summary.pocket.id)} />;
 }
 
 function CycleGoal({
@@ -98,30 +109,7 @@ function CycleGoal({
   );
 }
 
-function PocketRow({ summary: { pocket, balanceCents } }: { summary: PocketSummary }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      style={styles.row}
-      onPress={() =>
-        router.navigate({ pathname: '/savings/[id]', params: { id: String(pocket.id) } })
-      }
-    >
-      <Text style={[styles.text, styles.name]}>{pocket.name}</Text>
-      <Text style={styles.amount}>{formatEuros(balanceCents)}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  summary: {
-    padding: 20,
-    gap: 4,
-    alignItems: 'center',
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  total: { fontSize: 36, fontWeight: 'bold', color: colors.text },
   goal: { gap: 8 },
   text: { fontSize: 16, color: colors.text },
   detail: { fontSize: 14, color: colors.textMuted },
@@ -129,15 +117,4 @@ const styles = StyleSheet.create({
   reached: { fontSize: 16, fontWeight: '600', color: colors.moneyIn },
   heading: { fontSize: 18, fontWeight: '600', color: colors.text },
   empty: { paddingVertical: 24, textAlign: 'center' },
-  row: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  name: { flex: 1 },
-  amount: { fontSize: 16, fontWeight: '600', color: colors.text },
 });

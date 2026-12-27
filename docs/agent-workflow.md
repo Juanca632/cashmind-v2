@@ -53,6 +53,14 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **F9 (#18):**
+  - No new pattern. `rule-test-writer` wrote 68 tests of the new module in about 55k tokens and 119 s, while the main session did the migration, the lists and the screens. All of them passed on the first implementation.
+  - `constitution-reviewer` (about 174k tokens, 115 s) found no violation, but seven requirements that were tested only in part. The best one: "everything is saved, or nothing is" had no test that failed in the middle of a payment.
+  - `/code-review high` (about 270k tokens, 154 s) found nothing important.
+  - `ui-verifier` was not used: the main session seeded a database and looked at the screens itself. With the largest text, the € of a total went to its own line, also on the screens of F4. The four cards are now one component.
+  - Twenty of twenty-one planted bugs were caught, with a passing baseline. The other one was a condition that was not needed, and it was removed.
+  - A test that ended before its form had closed made the next four fail, and each of them passed alone. A screen test ends when the screen it waits for is there.
+
 - **F12 (#17):**
   - No new pattern. `rule-test-writer` was not used: the only rule is one comparison, and the rest is the order of events of the phone. `ui-verifier` was not used either: the main session looked at the few screens itself.
   - `/code-review high` ran twice. The first one (about 168k tokens, 250 s) found six real problems that 43 green tests and 22 caught planted bugs had missed, all in the order of events: for example, leaving at the same moment as unlocking left the app open for hours. The component was written again, so it was reviewed again (about 150k tokens, 221 s): three more. One of them, cancelling the PIN hours later showed the money, was something the main session had looked at and dismissed.

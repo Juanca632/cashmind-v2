@@ -112,6 +112,7 @@ export function openingDraft(
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
   };
 }
 

@@ -4,10 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { totalBalance } from '@/domain/balances';
 import { EARLIEST_DATE } from '@/domain/dates';
+import { budgetPaymentExpense, type BudgetPayment } from '@/domain/budgets';
 import { paymentExpense } from '@/domain/fixedPayments';
 import { formatEuros } from '@/domain/money';
 import type { ListRow } from '@/domain/movementList';
-import type { FixedPayment, Movement } from '@/domain/types';
+import type { FixedPayment, Movement, Pocket } from '@/domain/types';
 
 import { colors } from '../colors';
 import { CATEGORY_LABELS } from '../shared/labels';
@@ -21,6 +22,8 @@ export function rowKey(row: ListRow): string {
       return `movement-${row.movement.id}`;
     case 'payment':
       return `payment-${row.payment.id}`;
+    case 'budgetPayment':
+      return `budget-payment-${row.payment.budgetId}`;
     case 'setAside':
       return `set-aside-${row.cycleId}`;
   }
@@ -31,24 +34,40 @@ export function MovementRow({ row, data }: { row: ListRow; data: RowsData }) {
   switch (row.type) {
     case 'movement':
       return row.movement.kind === 'transfer' ? (
-        <MoveRow movement={row.movement} names={data.pocketNames} />
+        <MoveRow movement={row.movement} pockets={data.pockets} />
       ) : (
-        <PlainRow movement={row.movement} names={data.pocketNames} />
+        <PlainRow movement={row.movement} pockets={data.pockets} />
+      );
+    case 'budgetPayment':
+      return (
+        <BudgetPaymentRow
+          payment={row.payment}
+          name={data.pockets.get(row.payment.budgetId)?.name}
+        />
       );
     case 'payment':
       return <PaymentRow payment={row.payment} name={data.names.get(row.payment.fixedExpenseId)} />;
     case 'setAside':
       // It follows its salary, so it does not open anything (FR-013).
-      return (
-        <View style={styles.row}>
-          <View style={styles.rowText}>
-            <Text style={styles.title}>Set aside for fixed costs</Text>
-            <Text style={styles.detail}>{formatDate(row.date)}</Text>
-          </View>
-          <Text style={[styles.amount, styles.setAside]}>{formatEuros(row.amountCents)}</Text>
-        </View>
-      );
+      return <FixedRow title="Set aside for fixed costs" {...row} />;
   }
+}
+
+/** Money set aside that cannot be changed from the list. */
+function FixedRow({
+  title,
+  date,
+  amountCents,
+}: { title: string } & Pick<Movement, 'date' | 'amountCents'>) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowText}>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.detail}>{formatDate(date)}</Text>
+      </View>
+      <Text style={[styles.amount, styles.setAside]}>{formatEuros(amountCents)}</Text>
+    </View>
+  );
 }
 
 const openMovement = (id: number) =>
@@ -56,20 +75,23 @@ const openMovement = (id: number) =>
 
 interface PlainRowProps {
   movement: Movement;
-  /** The name of each pocket. */
-  names: Map<number, string>;
+  pockets: Map<number, Pocket>;
 }
 
-/** R11: money moved to or from savings. Without a sign, because the balance does not change. */
-function MoveRow({ movement, names }: PlainRowProps) {
+/** R11, R16: money moved to or from a pocket. Without a sign: the balance does not change. */
+function MoveRow({ movement, pockets }: PlainRowProps) {
   const { id, amountCents, fromPocketId, toPocketId, note, date } = movement;
+  const pocket = pockets.get((toPocketId ?? fromPocketId)!);
+  if (pocket?.type === 'budget') {
+    // It is changed only from the budget.
+    const title = toPocketId === null ? 'Back from' : 'Set aside for';
+    return <FixedRow title={`${title} ${pocket.name}`} date={date} amountCents={amountCents} />;
+  }
   return (
     <Pressable accessibilityRole="button" style={styles.row} onPress={() => openMovement(id)}>
       <View style={styles.rowText}>
         <Text style={styles.title}>
-          {toPocketId === null
-            ? `Taken from ${names.get(fromPocketId!)}`
-            : `Moved to ${names.get(toPocketId)}`}
+          {toPocketId === null ? 'Taken from' : 'Moved to'} {pocket?.name}
         </Text>
         {note ? (
           <Text style={styles.detail} numberOfLines={1}>
@@ -83,16 +105,16 @@ function MoveRow({ movement, names }: PlainRowProps) {
   );
 }
 
-function PlainRow({ movement, names }: PlainRowProps) {
+function PlainRow({ movement, pockets }: PlainRowProps) {
   const { id, kind, category, fromPocketId, toPocketId } = movement;
   return (
     <PressableRow
       title={category ? `${KIND_LABELS[kind]} · ${CATEGORY_LABELS[category]}` : KIND_LABELS[kind]}
       subtitle={
         fromPocketId !== null
-          ? `Paid from ${names.get(fromPocketId)}`
+          ? `Paid from ${pockets.get(fromPocketId)?.name}`
           : toPocketId !== null
-            ? names.get(toPocketId)
+            ? pockets.get(toPocketId)?.name
             : undefined
       }
       movement={movement}
@@ -112,6 +134,29 @@ function PaymentRow({ payment, name = 'Fixed cost' }: { payment: FixedPayment; n
         router.navigate({
           pathname: '/movements/payment/[id]',
           params: { id: String(payment.id) },
+        })
+      }
+    />
+  );
+}
+
+/** R16: a single row with the full amount, wherever its money came from. */
+function BudgetPaymentRow({
+  payment,
+  name = 'a budget',
+}: {
+  payment: BudgetPayment;
+  name?: string;
+}) {
+  return (
+    <PressableRow
+      title={`${KIND_LABELS.expense} · ${CATEGORY_LABELS[payment.category]}`}
+      subtitle={`Paid from ${name}`}
+      movement={budgetPaymentExpense(payment)}
+      onPress={() =>
+        router.navigate({
+          pathname: '/budgets/[id]/payment',
+          params: { id: String(payment.budgetId) },
         })
       }
     />

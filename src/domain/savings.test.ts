@@ -52,6 +52,7 @@ function movement(fields: Partial<Movement> & Pick<Movement, 'kind' | 'amountCen
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
     cycleId: null,
     ...fields,
   };
@@ -82,6 +83,7 @@ function draft(source: Movement, changes: Partial<MovementDraft> = {}): Movement
     note: source.note,
     fixedExpenseId: source.fixedExpenseId,
     fixedPaymentId: source.fixedPaymentId,
+    budgetId: source.budgetId,
     ...changes,
   };
 }
@@ -159,6 +161,7 @@ describe('R10: savings pockets', () => {
       note: null,
       fixedExpenseId: null,
       fixedPaymentId: null,
+      budgetId: null,
     });
     const change: Change = { before: null, after: move };
     expect(checkChange(change, list, POCKETS, START)).toBeNull();
@@ -323,7 +326,13 @@ describe('R10: pocket names', () => {
 
 describe('R11: moving money', () => {
   const fields = { amountCents: 25000, date: DAY, note: 'for later' };
-  const common = { kind: 'transfer', category: null, fixedExpenseId: null, fixedPaymentId: null };
+  const common = {
+    kind: 'transfer',
+    category: null,
+    fixedExpenseId: null,
+    fixedPaymentId: null,
+    budgetId: null,
+  };
 
   it('R11: moving in is a transfer from the free balance to the pocket', () => {
     expect(moveDraft(LIVRET, 'in', fields)).toEqual({

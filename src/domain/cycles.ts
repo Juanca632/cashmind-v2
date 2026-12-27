@@ -71,6 +71,7 @@ export function reserveFor(
     note: null,
     fixedExpenseId: fixed.id,
     fixedPaymentId: null,
+    budgetId: null,
   };
 }
 

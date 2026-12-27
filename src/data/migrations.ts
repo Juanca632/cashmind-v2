@@ -123,6 +123,13 @@ export const MIGRATIONS: Migration[] = [
       UPDATE fixed_expenses SET payment_day = CAST(substr(next_date, 9, 2) AS INTEGER);
     `,
   },
+  {
+    // F9: the budget that a payment closes (R16).
+    version: 3,
+    sql: `
+      ALTER TABLE movements ADD COLUMN budget_id INTEGER REFERENCES pockets (id);
+    `,
+  },
 ];
 
 /** Applies the pending migrations in order, each in its own transaction. */

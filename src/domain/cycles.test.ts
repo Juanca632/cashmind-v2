@@ -50,6 +50,7 @@ function mv(
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
     cycleId: null,
     ...extra,
   };
@@ -306,6 +307,7 @@ describe('openCycle (R2, R3, R4, R12, R19, R24)', () => {
       category: null,
       note: null,
       fixedPaymentId: null,
+      budgetId: null,
     };
     expect(reserves).toEqual([
       { ...transfer, amountCents: 70000, fixedExpenseId: RENT.id },

@@ -185,6 +185,7 @@ export function moveDraft(
     category: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
   };
 }
 

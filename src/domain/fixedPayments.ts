@@ -72,16 +72,30 @@ export function isReserve(movement: Movement): boolean {
   return movement.cycleId !== null;
 }
 
-export interface Allocation {
-  paymentId: number;
-  /** The money set aside that this payment used, or `null` if there was none for it. */
-  reserveId: number | null;
+/** D3: where a payment takes its money from. */
+export interface PaymentSplit {
   /** Paid with money set aside. */
   fromPocketCents: number;
   /** Paid from the free balance. */
   fromFreeCents: number;
   /** Set aside for this payment and not needed: it goes back to the free balance. */
   releasedCents: number;
+}
+
+/** D3: the money set aside pays first, and the free balance pays what is missing. */
+export function splitPayment(amountCents: number, setAsideCents: number): PaymentSplit {
+  const fromPocketCents = Math.min(amountCents, setAsideCents);
+  return {
+    fromPocketCents,
+    fromFreeCents: amountCents - fromPocketCents,
+    releasedCents: setAsideCents - fromPocketCents,
+  };
+}
+
+export interface Allocation extends PaymentSplit {
+  paymentId: number;
+  /** The money set aside that this payment used, or `null` if there was none for it. */
+  reserveId: number | null;
 }
 
 /**
@@ -107,14 +121,10 @@ export function settlePayments(
       (r) => r.fixedExpenseId === payment.fixedExpenseId && r.date <= payment.date,
     );
     const reserve = index === -1 ? null : unused.splice(index, 1)[0];
-    const setAsideCents = reserve?.amountCents ?? 0;
-    const fromPocketCents = Math.min(payment.amountCents, setAsideCents);
     return {
       paymentId: payment.id,
       reserveId: reserve?.id ?? null,
-      fromPocketCents,
-      fromFreeCents: payment.amountCents - fromPocketCents,
-      releasedCents: setAsideCents - fromPocketCents,
+      ...splitPayment(payment.amountCents, reserve?.amountCents ?? 0),
     };
   });
 }
@@ -141,37 +151,46 @@ export function paymentExpense(payment: FixedPayment): Movement {
     note: payment.note,
     fixedExpenseId: payment.fixedExpenseId,
     fixedPaymentId: payment.id,
+    budgetId: null,
     cycleId: null,
   };
 }
 
 /**
- * D3: the movements of a payment, dated on its `date` and linked to it and to its fixed cost.
- * In this order, leaving out the parts of 0:
+ * D3: the movements of a payment. `expense` is the whole payment, and every part keeps its date
+ * and links. In this order, leaving out the parts of 0:
  * 1. an expense from the pocket (`fromPocketCents`);
  * 2. an expense from the free balance (`fromFreeCents`);
  * 3. a transfer from the pocket to the free balance (`releasedCents`), without category or note.
  */
+export function splitMovements(
+  expense: MovementDraft,
+  { fromPocketCents, fromFreeCents, releasedCents }: PaymentSplit,
+  pocketId: number,
+): MovementDraft[] {
+  const parts: MovementDraft[] = [
+    { ...expense, amountCents: fromPocketCents, fromPocketId: pocketId },
+    { ...expense, amountCents: fromFreeCents },
+    {
+      ...expense,
+      kind: 'transfer',
+      amountCents: releasedCents,
+      fromPocketId: pocketId,
+      category: null,
+      note: null,
+    },
+  ];
+  return parts.filter((part) => part.amountCents > 0);
+}
+
+/** R17, D3: the movements of a payment of a fixed cost, linked to both. */
 export function paymentMovements(
   payment: FixedPayment,
   allocation: Allocation,
   fixedPocketId: number,
 ): MovementDraft[] {
   const { id: _id, cycleId: _cycleId, ...expense } = paymentExpense(payment);
-  const { fromPocketCents, fromFreeCents, releasedCents } = allocation;
-  const parts: MovementDraft[] = [
-    { ...expense, amountCents: fromPocketCents, fromPocketId: fixedPocketId },
-    { ...expense, amountCents: fromFreeCents },
-    {
-      ...expense,
-      kind: 'transfer',
-      amountCents: releasedCents,
-      fromPocketId: fixedPocketId,
-      category: null,
-      note: null,
-    },
-  ];
-  return parts.filter((part) => part.amountCents > 0);
+  return splitMovements(expense, allocation, fixedPocketId);
 }
 
 /** The total of paying the same amount on each date. */

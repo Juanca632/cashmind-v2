@@ -103,7 +103,7 @@ function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unkno
       </View>
       <View style={styles.links}>
         <LinkButton title="Plan" onPress={() => router.navigate('/plan')} />
-        <LinkButton title="Savings" onPress={() => router.navigate('/savings')} />
+        <LinkButton title="Pockets" onPress={() => router.navigate('/pockets')} />
         <LinkButton title="Spending" onPress={() => router.navigate('/spending')} />
         <LinkButton title="All movements" onPress={() => router.navigate('/movements')} />
       </View>

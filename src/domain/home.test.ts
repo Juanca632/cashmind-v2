@@ -45,6 +45,7 @@ function mv(
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
     cycleId: null,
     ...extra,
   };

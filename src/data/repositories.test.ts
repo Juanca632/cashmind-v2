@@ -64,6 +64,7 @@ describe('movements', () => {
       note: null,
       fixedExpenseId: null,
       fixedPaymentId: null,
+      budgetId: null,
       cycleId: null,
     });
     expect(await getMovement(db, saved.id)).toEqual(saved);

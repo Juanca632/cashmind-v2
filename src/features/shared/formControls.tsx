@@ -269,9 +269,9 @@ const styles = StyleSheet.create({
   error: { fontSize: 14, color: colors.danger },
   button: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   primary: { backgroundColor: colors.primary },
-  primaryText: { fontSize: 18, fontWeight: '600', color: colors.onPrimary },
+  primaryText: { fontSize: 18, fontWeight: '600', textAlign: 'center', color: colors.onPrimary },
   secondary: { borderWidth: 1, borderColor: colors.primary },
-  secondaryText: { fontSize: 16, fontWeight: '600', color: colors.primary },
-  destructiveText: { fontSize: 16, fontWeight: '600', color: colors.danger },
+  secondaryText: { fontSize: 16, fontWeight: '600', textAlign: 'center', color: colors.primary },
+  destructiveText: { fontSize: 16, fontWeight: '600', textAlign: 'center', color: colors.danger },
   disabled: { opacity: 0.5 },
 });
