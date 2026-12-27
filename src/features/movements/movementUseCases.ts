@@ -32,7 +32,7 @@ import {
   type RecordableKind,
 } from '@/domain/movementRules';
 import { checkChange, freeEffect, payingPockets, type ChangeProblem } from '@/domain/savings';
-import type { Category, IsoDate, Movement, MovementDraft } from '@/domain/types';
+import type { Category, IsoDate, Movement, MovementDraft, Pocket } from '@/domain/types';
 
 import { settle } from '../cycle/cycleUseCases';
 import type { Preview } from '../shared/preview';
@@ -58,8 +58,8 @@ export interface RowsData {
   rows: ListRow[];
   /** The name of each fixed cost, by id. */
   names: Map<number, string>;
-  /** The name of each pocket, by id. */
-  pocketNames: Map<number, string>;
+  /** Each pocket, by id. */
+  pockets: Map<number, Pocket>;
 }
 
 export interface ChangePreview extends Preview {
@@ -125,6 +125,7 @@ export function newDraft({ fromPocketId = null, note, ...fields }: NewMovement):
     toPocketId: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
   };
 }
 
@@ -134,24 +135,30 @@ export function cleanNote(note: string | null): string | null {
 
 /**
  * FR-013: the movements of a payment follow the payment, and the money set aside follows its
- * salary. The list never opens them in the form.
+ * salary. Everything of a budget is changed from the budget (R16). The list never opens them in
+ * the form.
  */
-function assertEditable({ kind, fixedPaymentId, cycleId }: Movement): void {
+async function assertEditable(db: Db, movement: Movement): Promise<void> {
+  const { kind, fixedPaymentId, cycleId, budgetId, fromPocketId, toPocketId } = movement;
   if (kind === 'opening') {
     throw new Error('An opening balance is changed with the others, in its own form.');
   }
   if (fixedPaymentId !== null || cycleId !== null) {
     throw new Error('An automatic movement cannot be changed on its own.');
   }
+  const pocketId = fromPocketId ?? toPocketId;
+  const pocket = pocketId === null ? null : await getPocket(db, pocketId);
+  if (budgetId !== null || pocket?.type === 'budget') {
+    throw new Error('A movement of a budget is changed from the budget.');
+  }
 }
 
 /** Every movement, as the lists show them. */
 export async function loadMovements(db: Db): Promise<RowsData> {
-  const pockets = await listPockets(db);
   return {
     rows: movementRows(await listMovements(db), await listFixedPayments(db)),
     names: new Map((await listFixedExpenses(db)).map(({ id, name }) => [id, name])),
-    pocketNames: new Map(pockets.map(({ id, name }) => [id, name])),
+    pockets: new Map((await listPockets(db)).map((pocket) => [pocket.id, pocket])),
   };
 }
 
@@ -215,7 +222,7 @@ export async function previewChange(
 export async function editMovement(db: Db, id: number, changes: MovementChanges): Promise<void> {
   await inTransaction(db, async () => {
     const before = await findMovement(db, id);
-    assertEditable(before);
+    await assertEditable(db, before);
     const after: Movement = { ...before, ...changes, note: cleanNote(changes.note) };
     await assertValid(db, after);
     await assertPaidFrom(db, after);
@@ -264,7 +271,7 @@ async function keepLaterReserves(db: Db, salaryId: number): Promise<void> {
 export async function removeMovement(db: Db, id: number): Promise<void> {
   await inTransaction(db, async () => {
     const movement = await findMovement(db, id);
-    assertEditable(movement);
+    await assertEditable(db, movement);
     await assertNoProblem(db, null, movement);
     if (movement.kind === 'salary') await keepLaterReserves(db, id);
     await deleteMovement(db, id);

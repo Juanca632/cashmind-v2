@@ -19,6 +19,7 @@ function mv(p: Partial<Movement> & Pick<Movement, 'kind' | 'amountCents' | 'date
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
     cycleId: null,
     ...p,
   };

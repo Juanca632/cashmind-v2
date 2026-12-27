@@ -84,7 +84,7 @@ describe('migrate', () => {
     const read = () => Promise.all(tables.map((t) => db.getAllAsync<object>(`SELECT * FROM ${t}`)));
     const before = await read();
 
-    await migrate(db);
+    await migrate(db, MIGRATIONS.slice(0, 2));
 
     const [movements, cycles, fixedExpenses, ...rest] = before;
     expect(await read()).toEqual([
@@ -94,6 +94,20 @@ describe('migrate', () => {
       ...rest,
     ]);
     expect(await db.getAllAsync('PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('migration 3 keeps every movement, and none of them pays a budget', async () => {
+    const db = createNodeDb();
+    await migrate(db, MIGRATIONS.slice(0, 2));
+    await insertMovementRow(db);
+    await insertMovementRow(db, { kind: 'salary', amount_cents: 200000, category: null });
+    const read = () => db.getAllAsync<object>('SELECT * FROM movements');
+    const before = await read();
+
+    await migrate(db);
+
+    expect(before).toHaveLength(2);
+    expect(await read()).toEqual(before.map((m) => ({ ...m, budget_id: null })));
   });
 
   it('rolls back a failing migration, leaving the version untouched', async () => {

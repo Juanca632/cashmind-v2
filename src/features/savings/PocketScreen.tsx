@@ -20,6 +20,7 @@ import {
   SecondaryButton,
 } from '../shared/formControls';
 import { CATEGORY_LABELS } from '../shared/labels';
+import { SummaryCard } from '../shared/SummaryCard';
 import { formatDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
 import {
@@ -79,11 +80,11 @@ function Pocket({ data, onChanged }: { data: PocketData; onChanged: () => Promis
 
   return (
     <FormScreen>
-      <View style={styles.summary}>
-        <Text style={styles.name}>{pocket.name}</Text>
-        <Text style={styles.total}>{formatEuros(balanceCents)}</Text>
-        {pocket.closedAt ? <Text style={styles.detail}>Closed</Text> : null}
-      </View>
+      <SummaryCard
+        title={pocket.name}
+        amountCents={balanceCents}
+        detail={pocket.closedAt ? 'Closed' : undefined}
+      />
       {pocket.closedAt ? (
         <PrimaryButton title="Reopen" disabled={busy} onPress={() => run(reopen)} />
       ) : (
@@ -150,15 +151,6 @@ function PocketMovement({ movement, pocketId }: { movement: Movement; pocketId: 
 
 const styles = StyleSheet.create({
   missing: { padding: 24, fontSize: 16, color: colors.text },
-  summary: {
-    padding: 20,
-    gap: 4,
-    alignItems: 'center',
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  name: { fontSize: 18, fontWeight: '600', color: colors.text },
-  total: { fontSize: 36, fontWeight: 'bold', color: colors.text },
   text: { fontSize: 16, color: colors.text },
   detail: { fontSize: 14, color: colors.textMuted },
   heading: { fontSize: 18, fontWeight: '600', color: colors.text },

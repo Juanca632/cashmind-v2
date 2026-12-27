@@ -12,10 +12,10 @@ import Index from '@/app/index';
 import EditMovement from '@/app/movements/[id]';
 import AllMovements from '@/app/movements/index';
 import NewMovement from '@/app/movements/new';
+import Pockets from '@/app/pockets';
 import RenamePocket from '@/app/savings/[id]/edit';
 import PocketRoute from '@/app/savings/[id]/index';
 import NewMove from '@/app/savings/[id]/move';
-import SavingsRoute from '@/app/savings/index';
 import NewPocket from '@/app/savings/new';
 import type { Db } from '@/data/db';
 import { listMovements } from '@/data/movements';
@@ -76,7 +76,7 @@ const open = (initialUrl = '/') =>
       'movements/index': AllMovements,
       'movements/new': NewMovement,
       'movements/[id]': EditMovement,
-      'savings/index': SavingsRoute,
+      pockets: Pockets,
       'savings/new': NewPocket,
       'savings/[id]/index': PocketRoute,
       'savings/[id]/edit': RenamePocket,
@@ -100,9 +100,9 @@ async function answer(text: string) {
 describe('saving', () => {
   it('US1: from the first screen, creates a pocket and moves money to it', async () => {
     await open();
-    await press('Savings');
+    await press('Pockets');
     expect(await screen.findByText(/No pockets yet/)).toBeTruthy();
-    await press('New pocket');
+    await press('New savings pocket');
     await press('Save');
     expect(await screen.findByText('Enter a name.')).toBeTruthy();
     await type('Name', 'Livret A');
@@ -185,7 +185,7 @@ describe('taking out and correcting', () => {
 
   it('deleting a move says what it does to the free balance, and goes back to the pocket', async () => {
     const id = await seedPocket('Travel', 60000);
-    await open('/savings');
+    await open('/pockets');
     await act(async () => router.navigate(`/savings/${id}`));
     await press(/Moved in/);
     await press('Delete');
@@ -332,7 +332,7 @@ describe('done for this cycle', () => {
     expect(await screen.findByText('0 € still to save this cycle')).toBeTruthy();
     expect(screen.queryByText('Done for this cycle')).toBeNull();
 
-    await press('Savings');
+    await press('Pockets');
     await press('Undo');
     expect(await screen.findByText('Still to save: 400 €')).toBeTruthy();
     await act(async () => router.back());
@@ -342,7 +342,7 @@ describe('done for this cycle', () => {
   it('US1: shows the total of the open pockets', async () => {
     await seedPocket('Livret A', 25000);
     await seedPocket('Travel', 60000);
-    await open('/savings');
+    await open('/pockets');
     expect(await screen.findByText('850 €')).toBeTruthy();
   });
 
@@ -352,7 +352,7 @@ describe('done for this cycle', () => {
     await screen.findByText('Moved to Livret A');
     expect(screen.getByText('0 € still to save this cycle')).toBeTruthy();
     expect(screen.queryByText('Done for this cycle')).toBeNull();
-    await press('Savings');
+    await press('Pockets');
     expect(await screen.findByText('You reached your goal.')).toBeTruthy();
   });
 });

@@ -14,6 +14,7 @@ function movement(input: MovementInput): Movement {
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
     cycleId: null,
     ...input,
   };
@@ -265,6 +266,7 @@ describe('lastSalary', () => {
       date: '2026-12-05',
       note: 'December',
       fixedPaymentId: null,
+      budgetId: null,
       cycleId: 3,
     });
 

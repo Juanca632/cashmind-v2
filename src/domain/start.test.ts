@@ -48,6 +48,7 @@ function mv(
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
     cycleId: null,
   };
 }
@@ -301,6 +302,7 @@ describe('openingDraft', () => {
       note: null,
       fixedExpenseId: null,
       fixedPaymentId: null,
+      budgetId: null,
     });
   });
 
@@ -315,6 +317,7 @@ describe('openingDraft', () => {
       note: null,
       fixedExpenseId: null,
       fixedPaymentId: null,
+      budgetId: null,
     });
   });
 

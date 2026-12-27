@@ -25,6 +25,7 @@ function movement(
     note: null,
     fixedExpenseId: null,
     fixedPaymentId: null,
+    budgetId: null,
     cycleId: null,
     ...over,
   };
@@ -241,6 +242,48 @@ function shuffle<T>(random: (below: number) => number, items: readonly T[]): T[]
   }
   return result;
 }
+
+describe('the payment of a budget', () => {
+  const BUDGET = 9;
+  const date = '2026-12-05';
+  const part16 = (id: number, amountCents: number, over: Partial<Movement> = {}) =>
+    movement(id, date, 'expense', amountCents, { budgetId: BUDGET, category: 'leisure', ...over });
+
+  it('R16: 70 € for a budget of 60 € are one row of 70 €', () => {
+    expect(movementRows([part16(2, 6000, { fromPocketId: BUDGET }), part16(3, 1000)], [])).toEqual([
+      {
+        type: 'budgetPayment',
+        payment: {
+          id: 2,
+          budgetId: BUDGET,
+          date,
+          amountCents: 7000,
+          category: 'leisure',
+          note: null,
+        },
+      },
+    ]);
+  });
+
+  it('R16: 55 € for a budget of 60 € are one row, without the 5 € that go back', () => {
+    const back = part16(3, 500, { kind: 'transfer', category: null, fromPocketId: BUDGET });
+    const rows = movementRows([part16(2, 5500, { fromPocketId: BUDGET }), back], []);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ type: 'budgetPayment', payment: { amountCents: 5500 } });
+  });
+
+  it('goes with the movements of its day, by id', () => {
+    const [older, newer] = [movement(1, date, 'expense', 100), movement(5, date, 'expense', 200)];
+    const setAsideForIt = movement(4, date, 'transfer', 6000, { toPocketId: BUDGET });
+    const rows = movementRows([older, part16(2, 6000), setAsideForIt, newer], []);
+    expect(rows.map((row) => (row.type === 'movement' ? row.movement.id : row.type))).toEqual([
+      5,
+      4,
+      'budgetPayment',
+      1,
+    ]);
+  });
+});
 
 describe('movementRows on random lists', () => {
   it('D3: one row per thing the user did, in a fixed order, whatever the order of the input', () => {

@@ -544,7 +544,7 @@ describe('paymentMovements', () => {
     category: 'health',
     note: 'Real bill',
   });
-  const link = { date: '2026-12-08', fixedExpenseId: GYM, fixedPaymentId: 7 };
+  const link = { date: '2026-12-08', fixedExpenseId: GYM, fixedPaymentId: 7, budgetId: null };
   const spent = {
     ...link,
     kind: 'expense',
@@ -576,6 +576,7 @@ describe('paymentMovements', () => {
         note: null,
         fixedExpenseId: RENT,
         fixedPaymentId: 1,
+        budgetId: null,
       },
     ]);
   });

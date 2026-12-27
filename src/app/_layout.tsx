@@ -63,8 +63,25 @@ function Screens() {
         />
         <Stack.Screen name="spending" options={{ title: 'Spending' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-        <Stack.Screen name="savings/index" options={{ title: 'Savings' }} />
-        <Stack.Screen name="savings/new" options={{ title: 'New pocket', presentation: 'modal' }} />
+        <Stack.Screen name="pockets" options={{ title: 'Pockets' }} />
+        <Stack.Screen name="budgets/new" options={{ title: 'New budget', presentation: 'modal' }} />
+        <Stack.Screen name="budgets/[id]/index" options={{ title: 'Budget' }} />
+        <Stack.Screen
+          name="budgets/[id]/edit"
+          options={{ title: 'Edit budget', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="budgets/[id]/pay"
+          options={{ title: 'Pay budget', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="budgets/[id]/payment"
+          options={{ title: 'Edit payment', presentation: 'modal' }}
+        />
+        <Stack.Screen
+          name="savings/new"
+          options={{ title: 'New savings pocket', presentation: 'modal' }}
+        />
         <Stack.Screen name="savings/[id]/index" options={{ title: 'Pocket' }} />
         <Stack.Screen
           name="savings/[id]/edit"
