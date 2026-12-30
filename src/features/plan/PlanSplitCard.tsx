@@ -104,7 +104,7 @@ const useStyles = themed((colors) => ({
   // With large text, the amount goes below.
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
   dot: { width: 12, height: 12, borderRadius: 4 },
-  title: { flexGrow: 1, flexShrink: 1 },
+  title: { flexGrow: 1, flexShrink: 1, flexBasis: '50%', minWidth: '50%' },
   amount: { marginLeft: 'auto', fontVariant: ['tabular-nums'] },
   setAside: { gap: 2, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
 }));

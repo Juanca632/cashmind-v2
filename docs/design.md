@@ -30,7 +30,7 @@ The green block of the first screen (`FIXED.hero`) is the same in both themes. I
 
 ## Text
 
-Manrope, in four weights. `AppText` has the sizes: `figure`, `title`, `heading`, `section`, `strong`, `amount`, `body`, `label`, `detail`. Text grows with the phone's setting. The big ones stop at a limit, and an amount shrinks before it breaks in two lines.
+Manrope, in four weights. `AppText` has the sizes: `figure`, `title`, `heading`, `section`, `strong`, `amount`, `body`, `label`, `detail`. Text grows with the phone's setting, up to double (the most that Android offers). The big ones stop at one and a half times, and an amount shrinks before it breaks in two lines.
 
 ## Pieces
 

@@ -12,6 +12,9 @@ export const LIGHT = {
   onPrimary: '#FFFFFF',
   /** The empty part of a progress bar, and the outline of a secondary button. */
   track: '#D3E3DE',
+  /** A group of options, and the chosen one, which stands out from it. */
+  segments: '#E4E7EB',
+  segmentOn: '#FFFFFF',
   // Each tint is the soft background on which its color reads.
   expense: '#9A3412',
   expenseTint: '#FDEBDD',
@@ -39,6 +42,8 @@ export const DARK: Colors = {
   primary: '#5FD4BC',
   onPrimary: '#06231E',
   track: '#24443D',
+  segments: '#1A1F22',
+  segmentOn: '#2F383D',
   expense: '#FDBA8C',
   expenseTint: '#3A2418',
   income: '#93B4FD',

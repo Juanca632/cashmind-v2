@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from './AppText';
-import { SPACE } from './theme';
+import { SPACE, TOUCH } from './theme';
 import { themed } from './ThemeProvider';
 
 /** The top of a tab. The screens that open over the tabs have the header of the stack. */
@@ -11,7 +11,9 @@ export function TabHeader({ title, children }: { title: string; children?: React
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+    <View
+      style={[styles.header, { paddingTop: insets.top + 8, minHeight: insets.top + 8 + TOUCH + 8 }]}
+    >
       <AppText variant="title" accessibilityRole="header" style={styles.title}>
         {title}
       </AppText>
@@ -36,7 +38,6 @@ export function ScrollScreen({ children }: { children: ReactNode }) {
 
 const useStyles = themed((colors) => ({
   header: {
-    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

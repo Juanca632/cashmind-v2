@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { View } from 'react-native';
 
-import { MAX_TEXT_SCALE } from '../shared/textScale';
+import { TAB_TEXT_SCALE } from '../shared/textScale';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { FONT } from './theme';
@@ -37,7 +37,7 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
       >
         <Icon name={icon} size={22} color={selected ? colors.primary : colors.textMuted} />
         <AppText
-          maxFontSizeMultiplier={MAX_TEXT_SCALE}
+          maxFontSizeMultiplier={TAB_TEXT_SCALE}
           numberOfLines={1}
           adjustsFontSizeToFit
           color={selected ? 'primary' : 'textMuted'}

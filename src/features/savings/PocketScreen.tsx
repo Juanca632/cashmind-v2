@@ -133,17 +133,19 @@ function Pocket({ data, onChanged }: { data: PocketData; onChanged: () => Promis
         </Card>
       )}
       {pocket.closedAt ? null : (
-        <Card rows>
-          <Row
-            icon="edit"
-            tint="savings"
-            title="Rename"
-            onPress={
-              busy ? undefined : () => router.navigate({ pathname: '/savings/[id]/edit', params })
-            }
-          />
+        <>
+          <Card rows>
+            <Row
+              icon="edit"
+              tint="savings"
+              title="Rename"
+              onPress={
+                busy ? undefined : () => router.navigate({ pathname: '/savings/[id]/edit', params })
+              }
+            />
+          </Card>
           <DestructiveButton title="Close pocket" disabled={busy} onPress={() => run(close)} />
-        </Card>
+        </>
       )}
     </ScrollScreen>
   );

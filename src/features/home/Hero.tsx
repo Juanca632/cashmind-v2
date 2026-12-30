@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 
 import { formatEuros } from '@/domain/money';
 
+import { BIG_TEXT_SCALE } from '../shared/textScale';
 import { AppText } from '../ui/AppText';
 import { MOTION } from '../ui/motion';
 import { useReducedMotion } from '../ui/reducedMotion';
@@ -33,7 +34,7 @@ export function Hero({ data }: { data: HomeData }) {
         ]}
       />
       <View style={styles.top}>
-        <AppText variant="strong" style={styles.muted}>
+        <AppText variant="strong" maxFontSizeMultiplier={BIG_TEXT_SCALE} style={styles.muted}>
           You can spend
         </AppText>
         {pace ? <PaceStatus pace={pace.pace} /> : null}

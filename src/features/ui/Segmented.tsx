@@ -56,10 +56,12 @@ export function Segmented<T extends string>({
 const useStyles = themed((colors) => ({
   group: {
     flexDirection: 'row',
+    // With large text, an option goes to the next line instead of breaking its word.
+    flexWrap: 'wrap',
     gap: 4,
     padding: 4,
     borderRadius: 16,
-    backgroundColor: colors.line,
+    backgroundColor: colors.segments,
   },
   option: {
     flexGrow: 1,
@@ -69,6 +71,6 @@ const useStyles = themed((colors) => ({
     paddingHorizontal: 6,
     borderRadius: 12,
   },
-  checked: { backgroundColor: colors.card },
+  checked: { backgroundColor: colors.segmentOn },
   centred: { textAlign: 'center' },
 }));

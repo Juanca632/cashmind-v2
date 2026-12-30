@@ -239,7 +239,7 @@ function AfterRow({ title, amountCents }: { title: string; amountCents: number }
 const useStyles = themed(() => ({
   available: { textAlign: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
-  rowTitle: { flexGrow: 1, flexShrink: 1 },
+  rowTitle: { flexGrow: 1, flexShrink: 1, flexBasis: '50%', minWidth: '50%' },
   goal: { flexDirection: 'row', gap: 8 },
   goalText: { flexShrink: 1 },
 }));

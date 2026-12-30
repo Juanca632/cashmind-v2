@@ -6,6 +6,7 @@ import { formatEuros } from '@/domain/money';
 import type { ChartPoint, Pace, PaceChart } from '@/domain/pace';
 
 import { formatDay } from '../shared/today';
+import { BIG_TEXT_SCALE } from '../shared/textScale';
 import { AppText } from '../ui/AppText';
 import { DARK, FIXED, SPACE } from '../ui/theme';
 
@@ -37,7 +38,7 @@ export function PaceStatus({ pace }: { pace: Pace }) {
   return (
     <View style={styles.status}>
       <View testID="pace-dot" style={[styles.dot, { backgroundColor: color }]} />
-      <AppText variant="label" style={styles.statusText}>
+      <AppText variant="label" maxFontSizeMultiplier={BIG_TEXT_SCALE} style={styles.statusText}>
         {pace.overspent ? "You're over your plan" : text}
       </AppText>
     </View>
@@ -47,7 +48,11 @@ export function PaceStatus({ pace }: { pace: Pace }) {
 /** The amount per day. */
 export function PaceSentence({ pace }: { pace: Pace }) {
   const text = sentence(pace);
-  return text ? <AppText style={styles.text}>{text}</AppText> : null;
+  return text ? (
+    <AppText maxFontSizeMultiplier={BIG_TEXT_SCALE} style={styles.text}>
+      {text}
+    </AppText>
+  ) : null;
 }
 
 const HEIGHT = 80;
@@ -113,10 +118,10 @@ export function PaceChartView({ pace, chart }: { pace: Pace; chart: PaceChart })
         <Circle cx={x(today)} cy={y(today)} r={DOT} fill={FIXED.onHero} />
       </Svg>
       <View style={styles.dates}>
-        <AppText variant="detail" style={styles.date}>
+        <AppText variant="detail" maxFontSizeMultiplier={BIG_TEXT_SCALE} style={styles.date}>
           {firstDay}
         </AppText>
-        <AppText variant="detail" style={styles.date}>
+        <AppText variant="detail" maxFontSizeMultiplier={BIG_TEXT_SCALE} style={styles.date}>
           {lineEnd}
         </AppText>
       </View>

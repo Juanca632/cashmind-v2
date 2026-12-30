@@ -98,8 +98,8 @@ function Budget({ data, onCancelled }: { data: BudgetData; onCancelled: () => vo
             busy ? undefined : () => router.navigate({ pathname: '/budgets/[id]/edit', params })
           }
         />
-        <DestructiveButton title="Cancel budget" disabled={busy} onPress={() => run(cancel)} />
       </Card>
+      <DestructiveButton title="Cancel budget" disabled={busy} onPress={() => run(cancel)} />
     </ScrollScreen>
   );
 }

@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -24,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IsoDate } from '@/domain/types';
 
 import { AppText } from '../ui/AppText';
+import { BIG_TEXT_SCALE, TEXT_SCALE } from './textScale';
 import { Button, LinkButton, type ButtonProps } from '../ui/Button';
 import { haptics } from '../ui/haptics';
 import { Icon, type IconName } from '../ui/Icon';
@@ -91,6 +93,7 @@ export function TextField({ label, error, large, onChangeText, ...input }: TextF
         {label}
       </AppText>
       <TextInput
+        maxFontSizeMultiplier={large ? BIG_TEXT_SCALE : TEXT_SCALE}
         accessibilityLabel={label}
         style={[
           large ? styles.large : styles.input,
@@ -98,7 +101,7 @@ export function TextField({ label, error, large, onChangeText, ...input }: TextF
           input.editable === false && styles.locked,
           error && styles.wrong,
         ]}
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={large ? colors.fieldLine : colors.textMuted}
         selectionColor={colors.primary}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -229,6 +232,8 @@ export function Options<T extends string>({
   error,
   icons,
 }: OptionsProps<T>) {
+  // With large text, two in a row: the names do not fit in four.
+  const large = useWindowDimensions().fontScale > 1.15;
   const styles = useStyles();
   const colors = useColors();
   const markDirty = useMarkDirty();
@@ -246,6 +251,7 @@ export function Options<T extends string>({
               style={[
                 styles.option,
                 icons ? styles.tile : styles.pill,
+                icons && large && styles.wideTile,
                 checked && styles.optionChecked,
               ]}
               onPress={() => {
@@ -374,7 +380,6 @@ const useStyles = themed((colors) => ({
     backgroundColor: colors.card,
   },
   pill: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22 },
-  // Three in a row with large text.
   tile: {
     minHeight: 68,
     minWidth: 78,
@@ -385,6 +390,7 @@ const useStyles = themed((colors) => ({
     paddingVertical: 8,
     borderRadius: RADIUS.field,
   },
+  wideTile: { flexBasis: '45%' },
   tileText: { fontSize: 12, lineHeight: 16 },
   optionChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
   error: { flexDirection: 'row', gap: 6 },
