@@ -1,18 +1,19 @@
 /** R20: how fast I am spending, in words and in a chart. Every number comes from `domain/`. */
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { formatEuros } from '@/domain/money';
 import type { ChartPoint, Pace, PaceChart } from '@/domain/pace';
 
-import { colors } from '../colors';
 import { formatDay } from '../shared/today';
-import { MAX_TEXT_SCALE } from '../shared/textScale';
+import { AppText } from '../ui/AppText';
+import { DARK, FIXED, SPACE } from '../ui/theme';
 
+/** The green block is dark in both themes, so the dots are always the light ones. */
 const STATUS = {
-  green: { text: 'On track', color: colors.onTrack },
-  yellow: { text: 'A little fast', color: colors.aLittleFast },
-  red: { text: "You're going fast", color: colors.goingFast },
+  green: { text: 'On track', color: DARK.savings },
+  yellow: { text: 'A little fast', color: DARK.budget },
+  red: { text: "You're going fast", color: DARK.danger },
 };
 
 function sentence({ allowance, estimatedEnd }: Pace): string | null {
@@ -30,31 +31,29 @@ function sentence({ allowance, estimatedEnd }: Pace): string | null {
   }
 }
 
-/** The status, with words so that the color is not the only signal, and the amount per day. */
-export function PaceSummary({ pace }: { pace: Pace }) {
+/** With words, so that the color is not the only signal. */
+export function PaceStatus({ pace }: { pace: Pace }) {
   const { text, color } = STATUS[pace.status];
-  const allowance = sentence(pace);
   return (
-    <View style={styles.summary}>
-      <View style={styles.status}>
-        <View testID="pace-dot" style={[styles.dot, { backgroundColor: color }]} />
-        <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.statusText}>
-          {pace.overspent ? "You're over your plan" : text}
-        </Text>
-      </View>
-      {allowance ? (
-        <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.text}>
-          {allowance}
-        </Text>
-      ) : null}
+    <View style={styles.status}>
+      <View testID="pace-dot" style={[styles.dot, { backgroundColor: color }]} />
+      <AppText variant="label" style={styles.statusText}>
+        {pace.overspent ? "You're over your plan" : text}
+      </AppText>
     </View>
   );
 }
 
-const HEIGHT = 96;
-const DOT = 4;
-/** The space at each side of the chart, the same as the summary around it. */
-const MARGIN = 24;
+/** The amount per day. */
+export function PaceSentence({ pace }: { pace: Pace }) {
+  const text = sentence(pace);
+  return text ? <AppText style={styles.text}>{text}</AppText> : null;
+}
+
+const HEIGHT = 80;
+const DOT = 4.5;
+/** The space at each side of the chart, the screen's and the block's. */
+const MARGIN = SPACE.screen + 20;
 
 /**
  * My spending as a solid line, and the steady pace as a dashed one. As in v1, it has no axes:
@@ -91,12 +90,13 @@ export function PaceChartView({ pace, chart }: { pace: Pace; chart: PaceChart })
     >
       <Svg width={width} height={HEIGHT}>
         {/* Keyed by their shape: Android does not always redraw a path that changes in place. */}
-        <Path key={`area ${area}`} d={area} fill={colors.primary} fillOpacity={0.12} />
+        <Path key={`area ${area}`} d={area} fill={FIXED.onHero} fillOpacity={0.14} />
         <Path
           key={`line ${path(line)}`}
           d={path(line)}
           fill="none"
-          stroke={colors.border}
+          stroke={FIXED.onHeroMuted}
+          strokeOpacity={0.7}
           strokeWidth={1.5}
           strokeDasharray="4 4"
         />
@@ -105,33 +105,45 @@ export function PaceChartView({ pace, chart }: { pace: Pace; chart: PaceChart })
           testID="pace-spent"
           d={spentPath}
           fill="none"
-          stroke={colors.primary}
-          strokeWidth={2}
+          stroke={FIXED.onHero}
+          strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <Circle cx={x(today)} cy={y(today)} r={DOT} fill={colors.primary} />
+        <Circle cx={x(today)} cy={y(today)} r={DOT} fill={FIXED.onHero} />
       </Svg>
       <View style={styles.dates}>
-        <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.date}>
+        <AppText variant="detail" style={styles.date}>
           {firstDay}
-        </Text>
-        <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.date}>
+        </AppText>
+        <AppText variant="detail" style={styles.date}>
           {lineEnd}
-        </Text>
+        </AppText>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Apart from the balance and what is still to save.
-  summary: { alignItems: 'center', gap: 4, paddingBottom: 12 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  statusText: { flexShrink: 1, fontSize: 18, fontWeight: '600', color: colors.text },
-  text: { fontSize: 16, textAlign: 'center', color: colors.text },
-  chart: { paddingTop: 12, gap: 4 },
-  dates: { flexDirection: 'row', justifyContent: 'space-between' },
-  date: { fontSize: 13, color: colors.textMuted },
+  status: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 15,
+    backgroundColor: FIXED.heroPill,
+  },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  statusText: { flexShrink: 1, color: FIXED.onHero },
+  text: { color: FIXED.onHero },
+  chart: { paddingTop: 8, gap: 4 },
+  dates: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: 12,
+  },
+  date: { color: FIXED.onHeroMuted },
 });

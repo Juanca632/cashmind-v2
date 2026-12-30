@@ -5,6 +5,8 @@ import type { Pocket } from '@/domain/types';
 
 import { FormScreen, PrimaryButton, TextField } from '../shared/formControls';
 import { useFormAction } from '../shared/useFormAction';
+import { haptics } from '../ui/haptics';
+import { showToast } from '../ui/Toast';
 import { changePocketName, createPocket, type NameProblem } from './savingsUseCases';
 
 const ERRORS: Record<NameProblem, string> = {
@@ -30,11 +32,15 @@ export function PocketForm({ pocket, onDone }: Props) {
       ? await changePocketName(db, pocket.id, name)
       : await createPocket(db, name);
     setProblem(found);
-    return found === null;
+    if (found) return false;
+    haptics.saved();
+    const saved = name.trim();
+    showToast(pocket ? `Now it is called ${saved}.` : `${saved} created. Now move money to it.`);
+    return true;
   }
 
   return (
-    <FormScreen>
+    <FormScreen title={pocket ? `Rename ${pocket.name}` : 'New savings pocket'}>
       <TextField
         label="Name"
         value={name}
@@ -43,7 +49,11 @@ export function PocketForm({ pocket, onDone }: Props) {
         autoFocus
         error={problem ? ERRORS[problem] : undefined}
       />
-      <PrimaryButton title="Save" disabled={busy} onPress={() => run(save)} />
+      <PrimaryButton
+        title={pocket ? 'Save' : 'Create pocket'}
+        disabled={busy}
+        onPress={() => run(save)}
+      />
     </FormScreen>
   );
 }

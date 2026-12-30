@@ -1,20 +1,18 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import { centsToInput, formatEuros, parseEuros } from '@/domain/money';
 import { validateMovement, type MovementErrors } from '@/domain/movementRules';
-import { moveDraft, type MoveDirection } from '@/domain/savings';
-import type { Movement, Pocket } from '@/domain/types';
+import { moveDraft, moveResult, quickMoves, type MoveDirection } from '@/domain/savings';
+import type { Movement, MovementDraft, Pocket } from '@/domain/types';
 
-import { colors } from '../colors';
 import {
   editMovement,
   findProblem,
   previewChange,
   removeMovement,
 } from '../movements/movementUseCases';
-import { confirm } from '../shared/confirm';
 import {
   DateField,
   DestructiveButton,
@@ -26,14 +24,22 @@ import { effectText } from '../shared/preview';
 import { today, toLocalDate } from '../shared/today';
 import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
+import { AppText } from '../ui/AppText';
+import { Card } from '../ui/Card';
+import { confirm, notify } from '../ui/Dialog';
+import { haptics } from '../ui/haptics';
+import { Icon } from '../ui/Icon';
+import { themed, useColors } from '../ui/ThemeProvider';
+import { showToast } from '../ui/Toast';
 import { problemText } from './problemText';
-import { recordMove } from './savingsUseCases';
+import { QuickAmounts } from './QuickAmounts';
+import { recordMove, type MoveFormData } from './savingsUseCases';
 
 interface Props {
   pocket: Pocket;
   direction: MoveDirection;
-  /** The most that can be moved, to show it on a new move. */
-  availableCents?: number;
+  /** The money that there is, to show what a new move will do. */
+  data?: MoveFormData;
   /** The move to edit; without it, the form records a new one. */
   movement?: Movement;
   /** Called after saving or deleting. */
@@ -41,8 +47,9 @@ interface Props {
 }
 
 /** R11: moves money into a savings pocket, or takes it out. The pocket and direction are fixed. */
-export function MoveForm({ pocket, direction, availableCents, movement, onDone }: Props) {
+export function MoveForm({ pocket, direction, data, movement, onDone }: Props) {
   const db = useDb();
+  const styles = useStyles();
   const { busy, run } = useFormAction(onDone);
   const firstDate = useFirstDate();
 
@@ -54,6 +61,8 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
   const [problem, setProblem] = useState<string | null>(null);
 
   const names = new Map([[pocket.id, pocket.name]]);
+  const typedCents = parseEuros(amount);
+  const title = direction === 'in' ? `Move to ${pocket.name}` : `Take out of ${pocket.name}`;
 
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
@@ -71,6 +80,10 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
         return false;
       }
       await recordMove(db, { pocketId: pocket.id, direction, amountCents, date, note });
+      const moved = `${formatEuros(amountCents)} ${direction === 'in' ? 'moved to' : 'taken out of'} ${pocket.name}.`;
+      const held = data && formatEuros(moveResult(pocket.id, draft, data.now).pocketCents);
+      haptics.saved();
+      showToast(held ? `${moved} It has ${held} now.` : moved);
       return true;
     }
 
@@ -89,13 +102,15 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
       if (!accepted) return false;
     }
     await editMovement(db, movement.id, changes);
+    haptics.saved();
+    showToast('Move saved.');
     return true;
   }
 
   async function remove(id: number): Promise<boolean> {
     const preview = await previewChange(db, id, null);
     if (preview.problem) {
-      Alert.alert('This move cannot be deleted', problemText(preview.problem, null, names));
+      notify('This move cannot be deleted', problemText(preview.problem, null, names));
       return false;
     }
     const accepted = await confirm({
@@ -106,22 +121,13 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
     });
     if (!accepted) return false;
     await removeMovement(db, id);
+    haptics.deleted();
+    showToast('Move deleted.');
     return true;
   }
 
   return (
-    <FormScreen>
-      <View style={styles.header}>
-        <Text style={styles.title}>
-          {direction === 'in' ? `Move to ${pocket.name}` : `Take out of ${pocket.name}`}
-        </Text>
-        {availableCents === undefined ? null : (
-          <Text style={styles.detail}>
-            {direction === 'in' ? 'Free balance' : `In ${pocket.name}`}:{' '}
-            {formatEuros(availableCents)}
-          </Text>
-        )}
-      </View>
+    <FormScreen title={title}>
       <TextField
         label="Amount (€)"
         accessibilityLabel="Amount"
@@ -137,6 +143,28 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
             : (problem ?? undefined)
         }
       />
+      {data ? (
+        <>
+          <AppText variant="label" color="textMuted" style={styles.available}>
+            {direction === 'in'
+              ? `Free balance: ${formatEuros(data.freeCents)}`
+              : `In ${pocket.name}: ${formatEuros(data.balanceCents)}`}
+          </AppText>
+          <QuickAmounts
+            moves={quickMoves(pocket.id, direction, today(), data.now)}
+            selectedCents={typedCents}
+            onSelect={(cents) => setAmount(centsToInput(cents))}
+          />
+          <After
+            data={data}
+            draft={moveDraft(pocket.id, direction, {
+              amountCents: typedCents ?? 0,
+              date,
+              note: null,
+            })}
+          />
+        </>
+      ) : null}
       <DateField
         label="Date"
         value={date}
@@ -151,7 +179,11 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
         value={note}
         onChangeText={setNote}
       />
-      <PrimaryButton title="Save" disabled={busy} onPress={() => run(save)} />
+      <PrimaryButton
+        title={movement ? 'Save' : buttonText(direction, typedCents)}
+        disabled={busy}
+        onPress={() => run(save)}
+      />
       {movement ? (
         <DestructiveButton
           title="Delete"
@@ -163,8 +195,51 @@ export function MoveForm({ pocket, direction, availableCents, movement, onDone }
   );
 }
 
-const styles = StyleSheet.create({
-  header: { gap: 4 },
-  title: { fontSize: 20, fontWeight: '600', color: colors.text },
-  detail: { fontSize: 14, color: colors.textMuted },
-});
+function buttonText(direction: MoveDirection, amountCents: number | null): string {
+  const action = direction === 'in' ? 'Move' : 'Take out';
+  return `${action} ${amountCents === null ? 'money' : formatEuros(amountCents)}`;
+}
+
+/** What there will be in both places. It changes while I write. */
+function After({ data, draft }: { data: MoveFormData; draft: MovementDraft }) {
+  const styles = useStyles();
+  const colors = useColors();
+  const { pocket, now } = data;
+  const { freeCents, pocketCents, reachesGoal } = moveResult(pocket.id, draft, now);
+  return (
+    <>
+      <Card>
+        <AfterRow title="Free balance after" amountCents={freeCents} />
+        <AfterRow title={`${pocket.name} after`} amountCents={pocketCents} />
+      </Card>
+      {reachesGoal ? (
+        <View accessibilityLiveRegion="polite" style={styles.goal}>
+          <Icon name="check" size={18} color={colors.savings} />
+          <AppText variant="label" color="savings" style={styles.goalText}>
+            With this you reach your goal for this cycle.
+          </AppText>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function AfterRow({ title, amountCents }: { title: string; amountCents: number }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.row}>
+      <AppText style={styles.rowTitle}>{title}</AppText>
+      <AppText variant="amount" color={amountCents < 0 ? 'danger' : 'text'}>
+        {formatEuros(amountCents)}
+      </AppText>
+    </View>
+  );
+}
+
+const useStyles = themed(() => ({
+  available: { textAlign: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12 },
+  rowTitle: { flexGrow: 1, flexShrink: 1 },
+  goal: { flexDirection: 'row', gap: 8 },
+  goalText: { flexShrink: 1 },
+}));

@@ -1,11 +1,9 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import { EditBudgetPaymentScreen } from '@/features/budgets/BudgetFormScreens';
-
-/** Back to the list that opened it; to the first screen when the form is the first one. */
-const closeForm = () => (router.canGoBack() ? router.back() : router.replace('/'));
+import { closeSheet } from '@/features/ui/Sheet';
 
 export default function EditBudgetPayment() {
   const { id } = useLocalSearchParams<'/budgets/[id]/payment'>();
-  return <EditBudgetPaymentScreen id={Number(id)} onDone={closeForm} />;
+  return <EditBudgetPaymentScreen id={Number(id)} onDone={closeSheet} />;
 }

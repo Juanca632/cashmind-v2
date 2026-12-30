@@ -1,10 +1,9 @@
-import { router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import { MovementForm } from '@/features/movements/MovementForm';
-
-/** Unlike `router.back()`, it also works when the form is the first screen. */
-const closeForm = () => router.dismissTo('/');
+import { closeSheet } from '@/features/ui/Sheet';
 
 export default function NewMovement() {
-  return <MovementForm onDone={closeForm} />;
+  const { kind } = useLocalSearchParams<'/movements/new', { kind?: string }>();
+  return <MovementForm startsAs={kind === 'salary' ? 'salary' : 'expense'} onDone={closeSheet} />;
 }

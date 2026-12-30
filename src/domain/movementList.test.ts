@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { movementRows, type ListRow } from './movementList';
+import { movementRows, rowsByDay, type ListRow } from './movementList';
 import type { FixedPayment, IsoDate, Movement, MovementKind } from './types';
 
 const FIXED_POCKET = 1;
@@ -342,5 +342,29 @@ describe('movementRows on random lists', () => {
         throw new Error(`seed ${seed}: ${(error as Error).message}`);
       }
     }
+  });
+});
+
+describe('rowsByDay', () => {
+  it('groups the rows of each day and keeps their order', () => {
+    const rows = movementRows(
+      [
+        movement(1, '2026-12-04', 'salary', 200000),
+        setAside(2, '2026-12-04', 70000, 1),
+        movement(3, '2026-12-05', 'expense', 1000),
+        movement(4, '2026-12-05', 'expense', 2000),
+      ],
+      [payment(9, '2026-12-05', 70000)],
+    );
+    const days = rowsByDay(rows);
+    expect(days.map(({ date, rows }) => [date, rows.length])).toEqual([
+      ['2026-12-05', 3],
+      ['2026-12-04', 2],
+    ]);
+    expect(days.flatMap((day) => day.rows)).toEqual(rows);
+  });
+
+  it('has no days without rows', () => {
+    expect(rowsByDay([])).toEqual([]);
   });
 });

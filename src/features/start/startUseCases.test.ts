@@ -453,5 +453,5 @@ describe('data from before the setup', () => {
 it('the settings that are not about the start stay the same', async () => {
   await updateSettings(db, { ...(await getSettings(db)), appLock: true });
   await start();
-  expect(await getSettings(db)).toEqual({ startDate: START, appLock: true });
+  expect(await getSettings(db)).toEqual({ startDate: START, appLock: true, theme: 'auto' });
 });

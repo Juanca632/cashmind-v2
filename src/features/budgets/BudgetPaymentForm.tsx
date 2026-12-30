@@ -1,27 +1,31 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import type { BudgetPayment } from '@/domain/budgets';
+import { splitPayment } from '@/domain/fixedPayments';
 import { centsToInput, formatEuros, parseEuros } from '@/domain/money';
 import { validateMovement, type MovementErrors } from '@/domain/movementRules';
 import { CATEGORIES, type Category, type Pocket } from '@/domain/types';
 
-import { colors } from '../colors';
-import { confirm } from '../shared/confirm';
 import {
   DateField,
   DestructiveButton,
   FormScreen,
+  NotSaved,
   Options,
   PrimaryButton,
   TextField,
 } from '../shared/formControls';
-import { CATEGORY_LABELS } from '../shared/labels';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '../shared/labels';
 import { effectText } from '../shared/preview';
 import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { today, toLocalDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { AppText } from '../ui/AppText';
+import { Note } from '../ui/Card';
+import { confirm } from '../ui/Dialog';
+import { haptics } from '../ui/haptics';
+import { showToast } from '../ui/Toast';
 import {
   editBudgetPayment,
   payBudget,
@@ -51,6 +55,8 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
   const [note, setNote] = useState(payment?.note ?? '');
   const [errors, setErrors] = useState<MovementErrors>({});
 
+  const typedCents = parseEuros(amount);
+
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
     const fields = { kind: 'expense', amountCents, date, category } as const;
@@ -61,6 +67,8 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
     const changes = { amountCents, date, category, note };
     if (!payment) {
       await payBudget(db, budget.id, changes);
+      haptics.saved();
+      showToast(paidText(budget.name, amountCents, setAsideCents));
       return true;
     }
     const preview = await previewBudgetPayment(db, budget.id, changes);
@@ -73,6 +81,8 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
       if (!accepted) return false;
     }
     await editBudgetPayment(db, budget.id, changes);
+    haptics.saved();
+    showToast('Payment saved.');
     return true;
   }
 
@@ -86,18 +96,13 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
     });
     if (!accepted) return false;
     await removeBudgetPayment(db, budget.id);
+    haptics.deleted();
+    showToast(`Payment deleted. ${budget.name} is open again.`);
     return true;
   }
 
   return (
-    <FormScreen>
-      <View style={styles.header}>
-        <Text style={styles.title}>{budget.name}</Text>
-        <Text style={styles.detail}>
-          {formatEuros(setAsideCents)} set aside. What is left goes back to your free balance, and
-          anything above comes out of it.
-        </Text>
-      </View>
+    <FormScreen title={payment ? `Payment of ${budget.name}` : `Pay ${budget.name}`}>
       <TextField
         label="Amount (€)"
         accessibilityLabel="Amount"
@@ -108,10 +113,12 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
         placeholder="0.00"
         error={errors.amount && 'Enter an amount above 0, with at most 2 decimals.'}
       />
+      <WhereFrom amountCents={typedCents} setAsideCents={setAsideCents} />
       <Options
         label="Category"
         options={CATEGORIES}
         labels={CATEGORY_LABELS}
+        icons={CATEGORY_ICONS}
         selected={category}
         onSelect={setCategory}
         error={errors.category && 'Choose a category.'}
@@ -130,7 +137,12 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
         value={note}
         onChangeText={setNote}
       />
-      <PrimaryButton title={payment ? 'Save' : 'Pay'} disabled={busy} onPress={() => run(save)} />
+      {Object.keys(errors).length > 0 ? <NotSaved /> : null}
+      <PrimaryButton
+        title={payment ? 'Save' : typedCents === null ? 'Pay' : `Pay ${formatEuros(typedCents)}`}
+        disabled={busy}
+        onPress={() => run(save)}
+      />
       {payment ? (
         <DestructiveButton title="Delete" disabled={busy} onPress={() => run(remove)} />
       ) : null}
@@ -138,8 +150,40 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
   );
 }
 
-const styles = StyleSheet.create({
-  header: { gap: 4 },
-  title: { fontSize: 20, fontWeight: '600', color: colors.text },
-  detail: { fontSize: 14, color: colors.textMuted },
-});
+/** R16: "Birthday gift is paid. 10 € are back in your free balance." */
+function paidText(name: string, amountCents: number, setAsideCents: number): string {
+  const { fromFreeCents, releasedCents } = splitPayment(amountCents, setAsideCents);
+  const paid = `${name} is paid.`;
+  if (releasedCents > 0)
+    return `${paid} ${formatEuros(releasedCents)} are back in your free balance.`;
+  if (fromFreeCents > 0)
+    return `${paid} ${formatEuros(fromFreeCents)} came out of your free balance.`;
+  return paid;
+}
+
+/** R16: what the budget pays, and what happens with the difference. It changes while I write. */
+function WhereFrom({
+  amountCents,
+  setAsideCents,
+}: {
+  amountCents: number | null;
+  setAsideCents: number;
+}) {
+  const split = amountCents === null ? null : splitPayment(amountCents, setAsideCents);
+  if (split && split.fromFreeCents > 0) {
+    return (
+      <Note tint="budget" title={`${formatEuros(split.fromFreeCents)} more than you set aside`}>
+        {formatEuros(split.fromPocketCents)} come from the budget and{' '}
+        {formatEuros(split.fromFreeCents)} from your free balance.
+      </Note>
+    );
+  }
+  return (
+    <AppText color="textMuted">
+      {formatEuros(setAsideCents)} set aside.{' '}
+      {split && split.releasedCents > 0
+        ? `${formatEuros(split.releasedCents)} go back to your free balance.`
+        : 'What is left goes back to your free balance, and anything above comes out of it.'}
+    </AppText>
+  );
+}

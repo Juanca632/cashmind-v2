@@ -144,7 +144,7 @@ describe('migration 1: seed data', () => {
     const db = await createMigratedDb();
 
     expect(await db.getAllAsync('SELECT * FROM settings')).toEqual([
-      { id: 1, start_date: null, app_lock: 0 },
+      { id: 1, start_date: null, app_lock: 0, theme: 'auto' },
     ]);
     await expect(db.runAsync('INSERT INTO settings (id) VALUES (2)')).rejects.toThrow(/CHECK/);
   });

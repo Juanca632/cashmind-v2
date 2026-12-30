@@ -66,6 +66,7 @@ describe('loading the plan', () => {
       totalCents: 0,
       savingsPercent: null,
       check: null,
+      split: null,
       salaryCoversFixedCosts: true,
       currentGoalCents: null,
       setAsideCents: 0,

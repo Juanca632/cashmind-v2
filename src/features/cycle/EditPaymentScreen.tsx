@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 
-import { colors } from '../colors';
+import { MissingSheet } from '../shared/Missing';
 import { findPayment, type PaymentWithName } from './cycleUseCases';
 import { PaymentForm } from './PaymentForm';
 
@@ -31,10 +30,13 @@ export function EditPaymentScreen({ id, onDone }: Props) {
 
   if (error) throw error;
   if (payment === 'loading') return null;
-  if (!payment) return <Text style={styles.missing}>This payment no longer exists.</Text>;
+  if (!payment) {
+    return (
+      <MissingSheet
+        title="This payment no longer exists."
+        detail="It is not in your movements, and it does not count in your balance."
+      />
+    );
+  }
   return <PaymentForm payment={payment} onDone={onDone} />;
 }
-
-const styles = StyleSheet.create({
-  missing: { padding: 24, fontSize: 16, color: colors.text },
-});

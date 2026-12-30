@@ -138,6 +138,14 @@ export const MIGRATIONS: Migration[] = [
         CHECK (due_date IS NULL OR (type = 'budget' AND due_date ${DATE}));
     `,
   },
+  {
+    // The theme chosen in the settings (#44).
+    version: 5,
+    sql: `
+      ALTER TABLE settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'auto'
+        CHECK (theme IN ('auto', 'light', 'dark'));
+    `,
+  },
 ];
 
 /** Applies the pending migrations in order, each in its own transaction. */

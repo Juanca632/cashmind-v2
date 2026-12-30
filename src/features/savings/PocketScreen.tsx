@@ -1,6 +1,5 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useCallback } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Db } from '@/data/db';
 import { useDb } from '@/data/useDb';
@@ -10,19 +9,23 @@ import { formatEuros } from '@/domain/money';
 import type { MoveDirection } from '@/domain/savings';
 import type { Movement } from '@/domain/types';
 
-import { colors } from '../colors';
 import { useLoaded } from '../cycle/useLoaded';
-import { confirm } from '../shared/confirm';
-import {
-  DestructiveButton,
-  FormScreen,
-  PrimaryButton,
-  SecondaryButton,
-} from '../shared/formControls';
-import { CATEGORY_LABELS } from '../shared/labels';
+import { KIND_ICONS, KIND_LABELS } from '../movements/labels';
+import { MissingScreen } from '../shared/Missing';
+import { DestructiveButton, PrimaryButton, SecondaryButton } from '../shared/formControls';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '../shared/labels';
 import { SummaryCard } from '../shared/SummaryCard';
 import { formatDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { ButtonPair } from '../ui/Button';
+import { Card, Empty, SectionTitle } from '../ui/Card';
+import { confirm, notify } from '../ui/Dialog';
+import { haptics } from '../ui/haptics';
+import type { IconName } from '../ui/Icon';
+import { Row } from '../ui/Row';
+import { ScrollScreen } from '../ui/Screen';
+import { showToast } from '../ui/Toast';
+import { changeText } from './changeText';
 import {
   closeSavingsPocket,
   loadPocket,
@@ -39,7 +42,14 @@ export function PocketScreen({ id }: { id: number }) {
   const { data, reload } = useLoaded(load);
 
   if (!data) return null;
-  if (!data.found) return <Text style={styles.missing}>This pocket does not exist.</Text>;
+  if (!data.found) {
+    return (
+      <MissingScreen
+        title="This pocket does not exist."
+        detail="Your open and closed pockets are in the Pockets tab."
+      />
+    );
+  }
   return <Pocket data={data.found} onChanged={reload} />;
 }
 
@@ -47,123 +57,120 @@ function Pocket({ data, onChanged }: { data: PocketData; onChanged: () => Promis
   const db = useDb();
   // The screen stays open, so the action never asks to close it.
   const { busy, run } = useFormAction(() => {});
-  const { pocket, balanceCents, movements } = data;
+  const { pocket, balanceCents, changeCents, movements } = data;
   const params = { id: String(pocket.id) };
   const move = (direction: MoveDirection) =>
     router.navigate({ pathname: '/savings/[id]/move', params: { ...params, direction } });
 
   async function close(): Promise<boolean> {
     // An empty pocket moves nothing, and closing can be undone, so there is nothing to confirm.
+    const empty = balanceCents === 0;
+    const held = formatEuros(balanceCents);
     const accepted =
-      balanceCents === 0 ||
+      empty ||
       (await confirm({
         title: `Close ${pocket.name}?`,
-        message: `${formatEuros(balanceCents)} go back to your free balance. It counts as taking out savings.`,
-        action: 'Close',
+        message: `${held} go back to your free balance. It counts as taking out savings.`,
+        action: 'Close pocket',
+        destructive: true,
       }));
     if (!accepted) return false;
     await closeSavingsPocket(db, pocket.id);
     await onChanged();
+    haptics.saved();
+    showToast(
+      empty
+        ? `${pocket.name} is closed.`
+        : `${pocket.name} is closed. ${held} are back in your free balance.`,
+    );
     return false;
   }
 
   async function reopen(): Promise<boolean> {
-    if (await reopenSavingsPocket(db, pocket.id)) {
-      Alert.alert(
+    const taken = await reopenSavingsPocket(db, pocket.id);
+    await onChanged();
+    if (taken) {
+      notify(
         `Another pocket is called ${pocket.name}`,
         'Rename that one before you reopen this one.',
       );
+    } else {
+      haptics.saved();
+      showToast(`${pocket.name} is open again.`);
     }
-    await onChanged();
     return false;
   }
 
   return (
-    <FormScreen>
+    <ScrollScreen>
+      <Stack.Screen options={{ title: pocket.name }} />
       <SummaryCard
-        title={pocket.name}
+        icon="wallet"
+        title="In this pocket"
         amountCents={balanceCents}
-        detail={pocket.closedAt ? 'Closed' : undefined}
+        detail={pocket.closedAt ? 'Closed' : changeText(changeCents)}
       />
       {pocket.closedAt ? (
         <PrimaryButton title="Reopen" disabled={busy} onPress={() => run(reopen)} />
       ) : (
-        <>
+        <ButtonPair>
           <PrimaryButton title="Move money in" disabled={busy} onPress={() => move('in')} />
           <SecondaryButton title="Take money out" disabled={busy} onPress={() => move('out')} />
-        </>
+        </ButtonPair>
       )}
-      <View>
-        <Text style={styles.heading}>Movements</Text>
-        {movements.length === 0 ? (
-          <Text style={[styles.detail, styles.empty]}>No movements yet.</Text>
-        ) : (
-          movements.map((movement) => (
+      <SectionTitle title="Movements" />
+      {movements.length === 0 ? (
+        <Empty
+          icon="list"
+          title="No movements yet"
+          detail="The money that you move in, take out or spend from this pocket will show here."
+        />
+      ) : (
+        <Card rows>
+          {movements.map((movement) => (
             <PocketMovement key={movement.id} movement={movement} pocketId={pocket.id} />
-          ))
-        )}
-      </View>
+          ))}
+        </Card>
+      )}
       {pocket.closedAt ? null : (
-        <>
-          <SecondaryButton
+        <Card rows>
+          <Row
+            icon="edit"
+            tint="savings"
             title="Rename"
-            disabled={busy}
-            onPress={() => router.navigate({ pathname: '/savings/[id]/edit', params })}
+            onPress={
+              busy ? undefined : () => router.navigate({ pathname: '/savings/[id]/edit', params })
+            }
           />
           <DestructiveButton title="Close pocket" disabled={busy} onPress={() => run(close)} />
-        </>
+        </Card>
       )}
-    </FormScreen>
+    </ScrollScreen>
   );
+}
+
+function titleAndIcon({ kind, category, toPocketId }: Movement): [string, IconName] {
+  if (category) {
+    return [`${KIND_LABELS[kind]} · ${CATEGORY_LABELS[category]}`, CATEGORY_ICONS[category]];
+  }
+  if (kind !== 'transfer') return [KIND_LABELS[kind], KIND_ICONS[kind]];
+  return toPocketId === null ? ['Taken out', 'arrowUp'] : ['Moved in', 'arrowDown'];
 }
 
 function PocketMovement({ movement, pocketId }: { movement: Movement; pocketId: number }) {
-  const { id, date, kind, category, note, toPocketId } = movement;
+  const { id, date, kind, note } = movement;
   // The balance of this movement alone: positive when money comes into the pocket (D3).
   const signedCents = pocketBalance([movement], pocketId, EARLIEST_DATE);
-  const moved = toPocketId ? 'Moved in' : 'Taken out';
-  const title = category
-    ? `Expense · ${CATEGORY_LABELS[category]}`
-    : kind === 'opening'
-      ? 'Opening balance'
-      : moved;
+  const [title, icon] = titleAndIcon(movement);
   return (
-    <Pressable
-      accessibilityRole="button"
-      style={styles.row}
+    <Row
+      icon={icon}
+      tint={kind === 'expense' ? 'expense' : 'savings'}
+      title={title}
+      details={[note, formatDate(date)]}
+      amount={formatEuros(signedCents, { sign: true })}
+      amountColor={signedCents > 0 ? 'savings' : 'text'}
       onPress={() => router.navigate({ pathname: '/movements/[id]', params: { id: String(id) } })}
-    >
-      <View style={styles.rowText}>
-        <Text style={styles.text}>{title}</Text>
-        {note ? (
-          <Text style={styles.detail} numberOfLines={1}>
-            {note}
-          </Text>
-        ) : null}
-        <Text style={styles.detail}>{formatDate(date)}</Text>
-      </View>
-      <Text style={[styles.amount, signedCents > 0 && styles.moneyIn]}>
-        {formatEuros(signedCents, { sign: true })}
-      </Text>
-    </Pressable>
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  missing: { padding: 24, fontSize: 16, color: colors.text },
-  text: { fontSize: 16, color: colors.text },
-  detail: { fontSize: 14, color: colors.textMuted },
-  heading: { fontSize: 18, fontWeight: '600', color: colors.text },
-  empty: { paddingVertical: 24, textAlign: 'center' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  rowText: { flex: 1, gap: 2 },
-  amount: { fontSize: 16, fontWeight: '600', color: colors.text },
-  moneyIn: { color: colors.moneyIn },
-});

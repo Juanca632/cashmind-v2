@@ -1,10 +1,11 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 
 import { StartDate } from '../shared/startDate';
 import { today } from '../shared/today';
+import { notify } from '../ui/Dialog';
 import { payDueFixedCosts } from './cycleUseCases';
 
 /**
@@ -46,7 +47,7 @@ export function AutomaticPayments({ children }: { children: ReactNode }) {
       } catch {
         // Nothing was saved, and the next run tries again: the app is still usable.
         if (active) {
-          Alert.alert(
+          notify(
             'Your fixed costs could not be updated',
             'Nothing was changed. The app will try again the next time you open it.',
           );

@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
 import { useDb } from '@/data/useDb';
-import { validateOpenings } from '@/domain/start';
+import { formatEuros } from '@/domain/money';
+import { openingTotal, validateOpenings } from '@/domain/start';
 
-import { colors } from '../colors';
 import { useLoaded } from '../cycle/useLoaded';
 import { problemText } from '../savings/problemText';
-import { confirm } from '../shared/confirm';
 import { FormScreen, NotSaved, PrimaryButton } from '../shared/formControls';
 import { effectText } from '../shared/preview';
 import { formatDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { AppText } from '../ui/AppText';
+import { confirm } from '../ui/Dialog';
+import { haptics } from '../ui/haptics';
+import { showToast } from '../ui/Toast';
 import { OpeningFields, useOpenings } from './OpeningFields';
 import { loadOpenings, previewOpenings, saveOpenings, type OpeningsData } from './startUseCases';
 
@@ -53,22 +55,20 @@ function OpeningForm({ data, onDone }: { data: OpeningsData; onDone: () => void 
       if (!accepted) return false;
     }
     await saveOpenings(db, fields.openings);
+    haptics.saved();
+    showToast(`Opening balances saved: ${formatEuros(openingTotal(fields.openings))} in total.`);
     return true;
   }
 
   return (
-    <FormScreen>
-      <Text style={styles.text}>
+    <FormScreen title="Opening balances">
+      <AppText color="textMuted">
         What you had on {formatDate(data.startDate)}, before the movements of that day. It is not
         income, and it does not count as saved this cycle.
-      </Text>
+      </AppText>
       <OpeningFields fields={fields} problems={problems} />
       {fields.errors || problems.size > 0 ? <NotSaved /> : null}
       <PrimaryButton title="Save" disabled={busy} onPress={() => run(save)} />
     </FormScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  text: { fontSize: 16, color: colors.text },
-});

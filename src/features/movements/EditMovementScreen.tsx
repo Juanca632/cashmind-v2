@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
 import type { Db } from '@/data/db';
 import { getMovement } from '@/data/movements';
@@ -7,8 +6,8 @@ import { getPocket } from '@/data/pockets';
 import { useDb } from '@/data/useDb';
 import type { Movement, Pocket } from '@/domain/types';
 
-import { colors } from '../colors';
 import { MoveForm } from '../savings/MoveForm';
+import { MissingSheet } from '../shared/Missing';
 import { OpeningScreen } from '../start/OpeningScreen';
 import { MovementForm } from './MovementForm';
 
@@ -49,7 +48,14 @@ export function EditMovementScreen({ id, onDone }: Props) {
 
   if (error) throw error;
   if (loaded === 'loading') return null;
-  if (!loaded) return <Text style={styles.missing}>This movement no longer exists.</Text>;
+  if (!loaded) {
+    return (
+      <MissingSheet
+        title="This movement no longer exists."
+        detail="It was deleted, so there is nothing to change."
+      />
+    );
+  }
   const { movement, movePocket } = loaded;
   // R18: the opening balances are corrected together.
   if (movement.kind === 'opening') return <OpeningScreen onDone={onDone} />;
@@ -61,7 +67,3 @@ export function EditMovementScreen({ id, onDone }: Props) {
   }
   return <MovementForm movement={movement} onDone={onDone} />;
 }
-
-const styles = StyleSheet.create({
-  missing: { padding: 24, fontSize: 16, color: colors.text },
-});

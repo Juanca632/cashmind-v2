@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 
 import { centsToInput, formatEuros, parseEurosOrZero } from '@/domain/money';
 import { openingTotal, type OpeningErrors, type Openings } from '@/domain/start';
 import type { Pocket } from '@/domain/types';
 
-import { colors } from '../colors';
 import { DestructiveButton, SecondaryButton, TextField } from '../shared/formControls';
+import { AppText } from '../ui/AppText';
+import { Card, SectionTitle } from '../ui/Card';
+import { useMarkDirty } from '../ui/sheetGuard';
+import { themed } from '../ui/ThemeProvider';
 
 interface Row {
   key: number;
@@ -78,18 +80,23 @@ const NAME_ERRORS = {
 /** R18: what I had in the account and in each savings pocket. */
 export function OpeningFields({ fields, problems }: Props) {
   const { openings, account, setAccount, rows, errors, addRow, changeRow, removeRow } = fields;
+  const styles = useStyles();
+  const markDirty = useMarkDirty();
   return (
     <>
       <TextField
         label="In your account, without your savings (€)"
         accessibilityLabel="Account"
-        large
         value={account}
         onChangeText={setAccount}
         keyboardType="decimal-pad"
         placeholder="0.00"
         error={errors?.account && AMOUNT_ERROR}
       />
+      <SectionTitle title="Savings you already had" />
+      {rows.length === 0 ? (
+        <AppText color="textMuted">Add a pocket for each place where you keep savings.</AppText>
+      ) : null}
       {rows.map(({ key, pocket, name, amount }, index) => {
         const wrong = errors?.pockets[index];
         const amountError = wrong?.amount
@@ -117,7 +124,7 @@ export function OpeningFields({ fields, problems }: Props) {
           );
         }
         return (
-          <View key={key} style={styles.pocket}>
+          <Card key={key}>
             <TextField
               label="Pocket"
               accessibilityLabel={`Name of pocket ${index + 1}`}
@@ -132,23 +139,28 @@ export function OpeningFields({ fields, problems }: Props) {
               accessibilityLabel={`Amount of pocket ${index + 1}`}
               {...amountField}
             />
-            <DestructiveButton title="Remove pocket" onPress={() => removeRow(key)} />
-          </View>
+            <DestructiveButton
+              title="Remove pocket"
+              onPress={() => {
+                markDirty();
+                removeRow(key);
+              }}
+            />
+          </Card>
         );
       })}
-      <SecondaryButton title="Add savings pocket" onPress={addRow} />
-      <Text style={styles.total}>Total: {formatEuros(openingTotal(openings))}</Text>
+      <SecondaryButton
+        title="Add savings pocket"
+        onPress={() => {
+          markDirty();
+          addRow();
+        }}
+      />
+      <AppText variant="heading" style={styles.total}>
+        Total: {formatEuros(openingTotal(openings))}
+      </AppText>
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  pocket: {
-    gap: 12,
-    padding: 16,
-    paddingBottom: 0,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-  },
-  total: { fontSize: 20, fontWeight: '600', textAlign: 'center', color: colors.text },
-});
+const useStyles = themed(() => ({ total: { textAlign: 'center' } }));

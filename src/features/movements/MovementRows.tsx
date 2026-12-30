@@ -1,6 +1,5 @@
 /** The rows of a list of movements, shared by the first screen and the full list. */
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { totalBalance } from '@/domain/balances';
 import { EARLIEST_DATE } from '@/domain/dates';
@@ -10,10 +9,11 @@ import { formatEuros } from '@/domain/money';
 import type { ListRow } from '@/domain/movementList';
 import type { FixedPayment, Movement, Pocket } from '@/domain/types';
 
-import { colors } from '../colors';
-import { CATEGORY_LABELS } from '../shared/labels';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '../shared/labels';
 import { formatDate } from '../shared/today';
-import { KIND_LABELS } from './labels';
+import type { IconName } from '../ui/Icon';
+import { Row } from '../ui/Row';
+import { KIND_ICONS, KIND_LABELS } from './labels';
 import type { RowsData } from './movementUseCases';
 
 export function rowKey(row: ListRow): string {
@@ -29,27 +29,41 @@ export function rowKey(row: ListRow): string {
   }
 }
 
+interface MovementRowProps {
+  row: ListRow;
+  data: RowsData;
+  /** For a list that already says the day above its rows. */
+  hideDate?: boolean;
+}
+
 /** One row of a list of movements. It opens its form, except the money set aside. */
-export function MovementRow({ row, data }: { row: ListRow; data: RowsData }) {
+export function MovementRow({ row, data, hideDate }: MovementRowProps) {
   switch (row.type) {
     case 'movement':
       return row.movement.kind === 'transfer' ? (
-        <MoveRow movement={row.movement} pockets={data.pockets} />
+        <MoveRow movement={row.movement} pockets={data.pockets} hideDate={hideDate} />
       ) : (
-        <PlainRow movement={row.movement} pockets={data.pockets} />
+        <PlainRow movement={row.movement} pockets={data.pockets} hideDate={hideDate} />
       );
     case 'budgetPayment':
       return (
         <BudgetPaymentRow
           payment={row.payment}
           name={data.pockets.get(row.payment.budgetId)?.name}
+          hideDate={hideDate}
         />
       );
     case 'payment':
-      return <PaymentRow payment={row.payment} name={data.names.get(row.payment.fixedExpenseId)} />;
+      return (
+        <PaymentRow
+          payment={row.payment}
+          name={data.names.get(row.payment.fixedExpenseId)}
+          hideDate={hideDate}
+        />
+      );
     case 'setAside':
       // It follows its salary, so it does not open anything (FR-013).
-      return <FixedRow title="Set aside for fixed costs" {...row} />;
+      return <FixedRow title="Set aside for fixed costs" {...row} hideDate={hideDate} />;
   }
 }
 
@@ -58,15 +72,17 @@ function FixedRow({
   title,
   date,
   amountCents,
-}: { title: string } & Pick<Movement, 'date' | 'amountCents'>) {
+  hideDate,
+}: { title: string; hideDate?: boolean } & Pick<Movement, 'date' | 'amountCents'>) {
   return (
-    <View style={styles.row}>
-      <View style={styles.rowText}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.detail}>{formatDate(date)}</Text>
-      </View>
-      <Text style={[styles.amount, styles.setAside]}>{formatEuros(amountCents)}</Text>
-    </View>
+    <Row
+      icon="swap"
+      tint="savings"
+      title={title}
+      details={[!hideDate && formatDate(date)]}
+      amount={formatEuros(amountCents)}
+      amountColor="textMuted"
+    />
   );
 }
 
@@ -76,39 +92,43 @@ const openMovement = (id: number) =>
 interface PlainRowProps {
   movement: Movement;
   pockets: Map<number, Pocket>;
+  hideDate?: boolean;
 }
 
 /** R11, R16: money moved to or from a pocket. Without a sign: the balance does not change. */
-function MoveRow({ movement, pockets }: PlainRowProps) {
+function MoveRow({ movement, pockets, hideDate }: PlainRowProps) {
   const { id, amountCents, fromPocketId, toPocketId, note, date } = movement;
   const pocket = pockets.get((toPocketId ?? fromPocketId)!);
   if (pocket?.type === 'budget') {
     // It is changed only from the budget.
     const title = toPocketId === null ? 'Back from' : 'Set aside for';
-    return <FixedRow title={`${title} ${pocket.name}`} date={date} amountCents={amountCents} />;
+    return (
+      <FixedRow
+        title={`${title} ${pocket.name}`}
+        date={date}
+        amountCents={amountCents}
+        hideDate={hideDate}
+      />
+    );
   }
   return (
-    <Pressable accessibilityRole="button" style={styles.row} onPress={() => openMovement(id)}>
-      <View style={styles.rowText}>
-        <Text style={styles.title}>
-          {toPocketId === null ? 'Taken from' : 'Moved to'} {pocket?.name}
-        </Text>
-        {note ? (
-          <Text style={styles.detail} numberOfLines={1}>
-            {note}
-          </Text>
-        ) : null}
-        <Text style={styles.detail}>{formatDate(date)}</Text>
-      </View>
-      <Text style={[styles.amount, styles.setAside]}>{formatEuros(amountCents)}</Text>
-    </Pressable>
+    <Row
+      icon="swap"
+      tint="savings"
+      title={`${toPocketId === null ? 'Taken from' : 'Moved to'} ${pocket?.name}`}
+      details={[note, !hideDate && formatDate(date)]}
+      amount={formatEuros(amountCents)}
+      amountColor="textMuted"
+      onPress={() => openMovement(id)}
+    />
   );
 }
 
-function PlainRow({ movement, pockets }: PlainRowProps) {
+function PlainRow({ movement, pockets, hideDate }: PlainRowProps) {
   const { id, kind, category, fromPocketId, toPocketId } = movement;
   return (
-    <PressableRow
+    <MoneyRow
+      icon={category ? CATEGORY_ICONS[category] : KIND_ICONS[kind]}
       title={category ? `${KIND_LABELS[kind]} · ${CATEGORY_LABELS[category]}` : KIND_LABELS[kind]}
       subtitle={
         fromPocketId !== null
@@ -118,18 +138,29 @@ function PlainRow({ movement, pockets }: PlainRowProps) {
             : undefined
       }
       movement={movement}
+      hideDate={hideDate}
       onPress={() => openMovement(id)}
     />
   );
 }
 
 /** FR-008: a single row with the full amount, wherever its money came from. */
-function PaymentRow({ payment, name = 'Fixed cost' }: { payment: FixedPayment; name?: string }) {
+function PaymentRow({
+  payment,
+  name = 'Fixed cost',
+  hideDate,
+}: {
+  payment: FixedPayment;
+  name?: string;
+  hideDate?: boolean;
+}) {
   return (
-    <PressableRow
+    <MoneyRow
+      icon={CATEGORY_ICONS[payment.category]}
       title={name}
       subtitle={`Fixed cost · ${CATEGORY_LABELS[payment.category]}`}
       movement={paymentExpense(payment)}
+      hideDate={hideDate}
       onPress={() =>
         router.navigate({
           pathname: '/movements/payment/[id]',
@@ -144,15 +175,19 @@ function PaymentRow({ payment, name = 'Fixed cost' }: { payment: FixedPayment; n
 function BudgetPaymentRow({
   payment,
   name = 'a budget',
+  hideDate,
 }: {
   payment: BudgetPayment;
   name?: string;
+  hideDate?: boolean;
 }) {
   return (
-    <PressableRow
+    <MoneyRow
+      icon={CATEGORY_ICONS[payment.category]}
       title={`${KIND_LABELS.expense} · ${CATEGORY_LABELS[payment.category]}`}
       subtitle={`Paid from ${name}`}
       movement={budgetPaymentExpense(payment)}
+      hideDate={hideDate}
       onPress={() =>
         router.navigate({
           pathname: '/budgets/[id]/payment',
@@ -163,51 +198,29 @@ function BudgetPaymentRow({
   );
 }
 
-interface PressableRowProps {
+interface MoneyRowProps {
+  icon: IconName;
   title: string;
   subtitle?: string;
   movement: Movement;
+  hideDate?: boolean;
   onPress: () => void;
 }
 
-function PressableRow({ title, subtitle, movement, onPress }: PressableRowProps) {
+function MoneyRow({ icon, title, subtitle, movement, hideDate, onPress }: MoneyRowProps) {
   const { note, date } = movement;
   // The balance of this movement alone: positive when money comes in (D3).
   const signedCents = totalBalance([movement], EARLIEST_DATE);
+  const comesIn = signedCents > 0;
   return (
-    <Pressable accessibilityRole="button" style={styles.row} onPress={onPress}>
-      <View style={styles.rowText}>
-        <Text style={styles.title}>{title}</Text>
-        {subtitle ? <Text style={styles.detail}>{subtitle}</Text> : null}
-        {note ? (
-          <Text style={styles.detail} numberOfLines={1}>
-            {note}
-          </Text>
-        ) : null}
-        <Text style={styles.detail}>{formatDate(date)}</Text>
-      </View>
-      <Text style={[styles.amount, signedCents > 0 && styles.moneyIn]}>
-        {formatEuros(signedCents, { sign: true })}
-      </Text>
-    </Pressable>
+    <Row
+      icon={icon}
+      tint={comesIn ? 'income' : 'expense'}
+      title={title}
+      details={[subtitle, note, !hideDate && formatDate(date)]}
+      amount={formatEuros(signedCents, { sign: true })}
+      amountColor={comesIn ? 'income' : 'text'}
+      onPress={onPress}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    // With large text, a long amount goes below the title instead of squeezing it.
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  rowText: { flexGrow: 1, flexShrink: 1, flexBasis: '50%', minWidth: '50%', gap: 2 },
-  title: { fontSize: 16, color: colors.text },
-  detail: { fontSize: 14, color: colors.textMuted },
-  amount: { marginLeft: 'auto', fontSize: 16, fontWeight: '600', color: colors.text },
-  moneyIn: { color: colors.moneyIn },
-  setAside: { color: colors.textMuted },
-});

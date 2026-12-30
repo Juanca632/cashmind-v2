@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import { paymentExpense } from '@/domain/fixedPayments';
@@ -7,21 +6,24 @@ import { centsToInput, formatEuros, parseEuros } from '@/domain/money';
 import { validateMovement, type MovementErrors } from '@/domain/movementRules';
 import { CATEGORIES, type Category } from '@/domain/types';
 
-import { colors } from '../colors';
-import { confirm } from '../shared/confirm';
 import {
   DateField,
   DestructiveButton,
   FormScreen,
+  NotSaved,
   Options,
   PrimaryButton,
   TextField,
 } from '../shared/formControls';
-import { CATEGORY_LABELS } from '../shared/labels';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '../shared/labels';
 import { effectText } from '../shared/preview';
 import { formatDate, today, toLocalDate } from '../shared/today';
 import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
+import { AppText } from '../ui/AppText';
+import { confirm } from '../ui/Dialog';
+import { haptics } from '../ui/haptics';
+import { showToast } from '../ui/Toast';
 import { editPayment, previewPayment, removePayment, type PaymentWithName } from './cycleUseCases';
 
 interface Props {
@@ -63,31 +65,32 @@ export function PaymentForm({ payment, onDone }: Props) {
       if (!accepted) return false;
     }
     await editPayment(db, payment.id, changes);
+    haptics.saved();
+    showToast(`${payment.name} payment saved: ${formatEuros(amountCents)}.`);
     return true;
   }
 
   async function remove(): Promise<boolean> {
     const preview = await previewPayment(db, payment.id, null);
     const accepted = await confirm({
-      title: 'Delete this payment?',
+      title: `Delete the ${payment.name} payment of ${formatDate(payment.date)}?`,
       message: `${effectText(preview)} The app will not record it again. This cannot be undone.`,
-      action: 'Delete',
+      action: 'Delete payment',
       destructive: true,
     });
     if (!accepted) return false;
     await removePayment(db, payment.id);
+    haptics.deleted();
+    showToast(`${payment.name} payment deleted.`);
     return true;
   }
 
   return (
-    <FormScreen>
-      <View style={styles.summary}>
-        <Text style={styles.name}>{payment.name}</Text>
-        <Text style={styles.detail}>
-          Recorded automatically: {formatEuros(payment.plannedCents)}, due on{' '}
-          {formatDate(payment.dueDate)}. Changes here do not modify your plan.
-        </Text>
-      </View>
+    <FormScreen title={payment.name}>
+      <AppText color="textMuted">
+        Recorded automatically: {formatEuros(payment.plannedCents)}, due on{' '}
+        {formatDate(payment.dueDate)}. Changes here do not modify your plan.
+      </AppText>
       <TextField
         label="Amount (€)"
         accessibilityLabel="Amount"
@@ -102,6 +105,7 @@ export function PaymentForm({ payment, onDone }: Props) {
         label="Category"
         options={CATEGORIES}
         labels={CATEGORY_LABELS}
+        icons={CATEGORY_ICONS}
         selected={category}
         onSelect={setCategory}
       />
@@ -119,14 +123,9 @@ export function PaymentForm({ payment, onDone }: Props) {
         value={note}
         onChangeText={setNote}
       />
+      {Object.keys(errors).length > 0 ? <NotSaved /> : null}
       <PrimaryButton title="Save" disabled={busy} onPress={() => run(save)} />
-      <DestructiveButton title="Delete" disabled={busy} onPress={() => run(remove)} />
+      <DestructiveButton title="Delete payment" disabled={busy} onPress={() => run(remove)} />
     </FormScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  summary: { gap: 4 },
-  name: { fontSize: 20, fontWeight: '600', color: colors.text },
-  detail: { fontSize: 14, color: colors.textMuted },
-});

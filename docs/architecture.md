@@ -31,7 +31,7 @@ flowchart TB
 2. **`src/data/` (data)** reads and writes SQLite. **It does not calculate either.** Balances are never stored: they are computed from movements.
 3. **`src/domain/` (rules)** does **all** money calculations with pure functions: data in, result out. **It knows nothing about React, Expo or SQLite**, and does not import `data/` or `features/`. ESLint enforces this (`eslint.config.js`, `DOMAIN_IS_PURE`).
 
-`src/app/` holds the Expo Router route files. They stay thin and render screens from `src/features/`.
+`src/app/` holds the Expo Router route files. They stay thin and render screens from `src/features/`. The four tabs are in `(tabs)/`; everything else opens over them. How it looks and moves is in [design.md](design.md).
 
 ## Example
 

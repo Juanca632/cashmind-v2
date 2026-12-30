@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import { centsToInput, formatEuros, parseEuros } from '@/domain/money';
 import type { IsoDate } from '@/domain/types';
 
-import { colors } from '../colors';
 import { DateField, FormScreen, PrimaryButton, TextField } from '../shared/formControls';
 import { today, toLocalDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { AppText } from '../ui/AppText';
+import { haptics } from '../ui/haptics';
+import { showToast } from '../ui/Toast';
 import { changeBudget, createBudget, type BudgetData, type BudgetProblem } from './budgetUseCases';
 
 interface Props {
@@ -34,17 +35,21 @@ export function BudgetForm({ data, freeCents, onDone }: Props) {
   const [problem, setProblem] = useState<BudgetProblem | null>(null);
 
   async function save(): Promise<boolean> {
-    const fields = { name, amountCents: parseEuros(amount), dueDate };
+    const amountCents = parseEuros(amount);
+    const fields = { name, amountCents, dueDate };
     const found = data
       ? await changeBudget(db, data.budget.id, fields)
       : await createBudget(db, fields);
     setProblem(found);
-    return found === null;
+    if (found || amountCents === null) return false;
+    haptics.saved();
+    const saved = name.trim();
+    showToast(data ? `${saved} saved.` : `${formatEuros(amountCents)} set aside for ${saved}.`);
+    return true;
   }
 
   return (
-    <FormScreen>
-      <Text style={styles.detail}>Free balance: {formatEuros(freeCents)}</Text>
+    <FormScreen title={data ? `Edit ${data.budget.name}` : 'New budget'}>
       <TextField
         label="Name"
         value={name}
@@ -63,6 +68,9 @@ export function BudgetForm({ data, freeCents, onDone }: Props) {
         placeholder="0.00"
         error={problem ? amountError(problem) : undefined}
       />
+      <AppText variant="label" color="textMuted" style={CENTRED}>
+        Free balance: {formatEuros(freeCents)}
+      </AppText>
       <DateField
         label="Date (optional)"
         value={dueDate}
@@ -76,6 +84,4 @@ export function BudgetForm({ data, freeCents, onDone }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  detail: { fontSize: 14, color: colors.textMuted },
-});
+const CENTRED = { textAlign: 'center' } as const;

@@ -1,23 +1,30 @@
 import { router } from 'expo-router';
 import { use } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FlatList, View } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import { formatEuros } from '@/domain/money';
 
-import { colors } from '../colors';
 import { useLoaded } from '../cycle/useLoaded';
 import { MovementRow, rowKey } from '../movements/MovementRows';
 import { setSavingsDone } from '../savings/savingsUseCases';
 import { StartDate } from '../shared/startDate';
 import { formatDate } from '../shared/today';
+import { Tile, Tiles } from '../shared/Tiles';
 import { useFormAction } from '../shared/useFormAction';
 import { useOpenPlanAfterSetup } from '../start/StartProvider';
+import { Button, IconButton, LinkButton } from '../ui/Button';
+import { Empty, Note, SectionTitle } from '../ui/Card';
+import { haptics } from '../ui/haptics';
+import { TabHeader } from '../ui/Screen';
+import { RADIUS, SPACE } from '../ui/theme';
+import { themed } from '../ui/ThemeProvider';
+import { showToast } from '../ui/Toast';
+import { Hero } from './Hero';
 import { loadHome, type HomeData } from './homeUseCases';
-import { PaceChartView, PaceSummary } from './Pace';
 import { Upcoming } from './Upcoming';
-import { MAX_TEXT_SCALE } from '../shared/textScale';
+
+const addMovement = () => router.navigate('/movements/new');
 
 /**
  * R15, R20, R29: what I can spend, the pace, the balance, what is still to save, the upcoming
@@ -25,155 +32,169 @@ import { MAX_TEXT_SCALE } from '../shared/textScale';
  * Screens open with `navigate`, not `push`, so that a double tap does not open two.
  */
 export function HomeScreen() {
-  const insets = useSafeAreaInsets();
+  const styles = useStyles();
   const { data, reload } = useLoaded(loadHome);
   useOpenPlanAfterSetup();
 
-  if (!data) return null;
-
   return (
     <View style={styles.screen}>
-      <FlatList
-        data={data.rows}
-        keyExtractor={rowKey}
-        renderItem={({ item }) => <MovementRow row={item} data={data} />}
-        contentContainerStyle={styles.list}
-        // The numbers scroll with the list: with large text, they would leave no room for it.
-        ListHeaderComponent={<Summary data={data} onDone={reload} />}
-        ListHeaderComponentStyle={styles.header}
-        ListEmptyComponent={
-          <Text style={styles.empty}>No movements yet. Record your first one.</Text>
-        }
-      />
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-        <Pressable
-          accessibilityRole="button"
-          style={styles.add}
-          onPress={() => router.navigate('/movements/new')}
-        >
-          <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.addText}>
-            Add movement
-          </Text>
-        </Pressable>
-      </View>
+      <TabHeader title="Home">
+        <IconButton
+          icon="settings"
+          accessibilityLabel="Settings"
+          onPress={() => router.navigate('/settings')}
+        />
+      </TabHeader>
+      {data ? (
+        <FlatList
+          data={data.rows}
+          keyExtractor={rowKey}
+          // The rows make one card between them, and only those in sight are drawn.
+          renderItem={({ item, index }) => (
+            <View
+              style={[
+                styles.row,
+                index === 0 && styles.first,
+                index === data.rows.length - 1 && styles.last,
+              ]}
+            >
+              <MovementRow row={item} data={data} />
+            </View>
+          )}
+          contentContainerStyle={styles.list}
+          // The numbers scroll with the list: with large text, they would leave no room for it.
+          ListHeaderComponent={<Summary data={data} onDone={reload} />}
+          ListEmptyComponent={
+            <Empty
+              icon="list"
+              title="No movements yet"
+              detail="Your expenses and income will show here."
+            >
+              <Button kind="secondary" title="Add an expense" onPress={addMovement} />
+            </Empty>
+          }
+        />
+      ) : null}
     </View>
   );
 }
 
-function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unknown> }) {
-  const { balanceCents, canSpendCents, overspent, savings, savingsPending, salaryTooLow, pace } =
-    data;
+function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<HomeData> }) {
+  const styles = useStyles();
+  const { balanceCents, savings, savingsPending, salaryTooLow, upcoming } = data;
   const startDate = use(StartDate);
   return (
-    <>
-      <View style={styles.summary}>
-        <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.text}>
-          You can spend
-        </Text>
-        <Text
-          testID="can-spend"
-          style={[styles.canSpend, overspent && styles.overspent]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={MAX_TEXT_SCALE}
-        >
-          {formatEuros(canSpendCents)}
-        </Text>
-        {pace ? <PaceSummary pace={pace.pace} /> : null}
-        {salaryTooLow ? (
-          <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={[styles.text, styles.overspent]}>
-            Your salary does not cover your fixed costs
-          </Text>
-        ) : null}
-        <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.text}>
-          Balance {formatEuros(balanceCents)}
-        </Text>
+    <View style={styles.summary}>
+      <Hero data={data} />
+      {salaryTooLow ? (
+        <Note
+          tint="budget"
+          title="Your salary does not cover your fixed costs"
+          action={{ title: 'See my plan', onPress: () => router.navigate('/plan') }}
+        />
+      ) : null}
+      <OverspentNote data={data} />
+      <Tiles>
+        <Tile
+          title="Balance"
+          amountCents={balanceCents}
+          detail="All your money, pockets included"
+          label={`Balance ${formatEuros(balanceCents)}`}
+        />
         {savings ? (
-          <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.text}>
-            {formatEuros(savings.pendingCents)} still to save this cycle
-          </Text>
+          <Tile
+            title="Still to save"
+            amountCents={savings.pendingCents}
+            detail={
+              `${savings.done ? 'Done · ' : ''}${formatEuros(savings.savedCents)} of ` +
+              `${formatEuros(savings.goalCents)} saved`
+            }
+            label={`${formatEuros(savings.pendingCents)} still to save this cycle`}
+          >
+            {savingsPending ? <DoneButton onDone={onDone} /> : null}
+          </Tile>
         ) : null}
-        {/* R18: without a salary since the start date, the cycle is not complete. */}
-        {!savings && startDate ? (
-          <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.reminder}>
-            Record everything since {formatDate(startDate)}, your salary included. The app records
-            your fixed costs.
-          </Text>
-        ) : null}
-        {savingsPending ? <DoneButton onDone={onDone} /> : null}
-        {pace ? <PaceChartView {...pace} /> : null}
-      </View>
-      <View style={styles.links}>
-        <LinkButton title="Plan" onPress={() => router.navigate('/plan')} />
-        <LinkButton title="Pockets" onPress={() => router.navigate('/pockets')} />
-        <LinkButton title="Spending" onPress={() => router.navigate('/spending')} />
-        <LinkButton title="All movements" onPress={() => router.navigate('/movements')} />
-      </View>
-      <Upcoming payments={data.upcoming} />
-    </>
+      </Tiles>
+      {/* R18: without a salary since the start date, the cycle is not complete. */}
+      {!savings && startDate ? (
+        <Empty
+          icon="arrowDown"
+          title="Start with your last salary"
+          detail={
+            `Record everything since ${formatDate(startDate)}, your salary included. ` +
+            'The app records your fixed costs.'
+          }
+        >
+          <Button
+            title="Record my salary"
+            onPress={() => router.navigate('/movements/new?kind=salary')}
+          />
+        </Empty>
+      ) : null}
+      <Upcoming payments={upcoming} />
+      <SectionTitle
+        title={savings ? 'Movements of this cycle' : 'Movements'}
+        action={{
+          title: 'See all',
+          accessibilityLabel: 'See all movements',
+          onPress: () => router.navigate('/movements'),
+        }}
+      />
+    </View>
+  );
+}
+
+/** R6, R11: can spend is below 0. What gives money back to it. */
+function OverspentNote({ data }: { data: HomeData }) {
+  if (!data.overspent) return null;
+  if (data.savings && data.savingsPending) {
+    return (
+      <Note tint="danger" title="What you can do">
+        {`Stop saving for this cycle: “Done for this cycle” gives you back ${formatEuros(data.savings.pendingCents)}.`}
+      </Note>
+    );
+  }
+  return (
+    <Note
+      tint="danger"
+      title="What you can do"
+      action={{ title: 'See my pockets', onPress: () => router.navigate('/pockets') }}
+    >
+      If you have money in a pocket, you can take it out.
+    </Note>
   );
 }
 
 /** R11: stops the reminder without changing the plan. */
-function DoneButton({ onDone }: { onDone: () => Promise<unknown> }) {
+function DoneButton({ onDone }: { onDone: () => Promise<HomeData> }) {
   const db = useDb();
   // The screen stays open, so the action never asks to close it.
   const { busy, run } = useFormAction(() => {});
 
   async function done(): Promise<boolean> {
     await setSavingsDone(db, true);
-    await onDone();
+    const { canSpendCents } = await onDone();
+    haptics.saved();
+    showToast(`Savings done for this cycle. You can spend ${formatEuros(canSpendCents)}.`);
     return false;
   }
 
   return <LinkButton title="Done for this cycle" disabled={busy} onPress={() => run(done)} />;
 }
 
-interface LinkButtonProps {
-  title: string;
-  disabled?: boolean;
-  onPress: () => void;
-}
-
-function LinkButton({ title, disabled, onPress }: LinkButtonProps) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} style={styles.link} onPress={onPress}>
-      <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.linkText}>
-        {title}
-      </Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
-  list: { paddingHorizontal: 16 },
-  // The grey reaches the edges of the screen.
-  header: { marginHorizontal: -16 },
-  summary: {
-    paddingHorizontal: 24,
-    paddingVertical: 20,
-    gap: 4,
-    alignItems: 'center',
-    backgroundColor: colors.surface,
+  list: { paddingTop: 8, paddingBottom: 24, paddingHorizontal: SPACE.screen },
+  summary: { gap: SPACE.block, paddingBottom: SPACE.block },
+  row: { backgroundColor: colors.card, overflow: 'hidden' },
+  first: {
+    paddingTop: 8,
+    borderTopLeftRadius: RADIUS.card,
+    borderTopRightRadius: RADIUS.card,
   },
-  text: { fontSize: 16, textAlign: 'center', color: colors.text },
-  reminder: { paddingTop: 8, fontSize: 16, textAlign: 'center', color: colors.textMuted },
-  canSpend: { fontSize: 56, fontWeight: 'bold', color: colors.text },
-  overspent: { color: colors.danger },
-  // The four links fit in one line on a small phone. With large text, they go to a second one.
-  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 },
-  linkText: { fontSize: 16, fontWeight: '600', color: colors.primary },
-  empty: { paddingVertical: 48, textAlign: 'center', fontSize: 16, color: colors.textMuted },
-  footer: { paddingHorizontal: 16, paddingTop: 12 },
-  add: {
-    minHeight: 52,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: colors.primary,
+  last: {
+    paddingBottom: 8,
+    borderBottomLeftRadius: RADIUS.card,
+    borderBottomRightRadius: RADIUS.card,
   },
-  addText: { fontSize: 18, fontWeight: '600', color: colors.onPrimary },
-});
+}));

@@ -1,10 +1,12 @@
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+
+import { notify } from '../ui/Dialog';
+import { useSheetGuard } from '../ui/sheetGuard';
 
 /**
  * Runs one action at a time, prevents leaving while it runs, and calls `onDone` only if it
- * returned true. An error shows an alert and keeps the form open.
+ * returned true. An error shows a notice and keeps the form open.
  */
 export function useFormAction(onDone: () => void): {
   busy: boolean;
@@ -13,6 +15,7 @@ export function useFormAction(onDone: () => void): {
   const [phase, setPhase] = useState<'editing' | 'busy' | 'done'>('editing');
   // State only updates on the next render; the ref also stops a very fast second tap.
   const running = useRef(false);
+  const guard = useSheetGuard();
 
   // Leaving in the middle of a save would show the previous screen without the change.
   usePreventRemove(phase === 'busy', () => {});
@@ -24,14 +27,18 @@ export function useFormAction(onDone: () => void): {
   async function runAction(action: () => Promise<boolean>) {
     if (running.current) return;
     running.current = true;
+    guard?.setBusy(true);
     setPhase('busy');
     let completed = false;
     try {
       completed = await action();
     } catch {
-      Alert.alert('Something went wrong', 'Nothing was changed. Please try again.');
+      notify('It was not saved', 'Nothing has changed. Try again.');
     }
     if (!completed) running.current = false;
+    guard?.setBusy(false);
+    // Nothing is left to save, so the sheet closes without asking.
+    if (completed) guard?.setDirty(false);
     setPhase(completed ? 'done' : 'editing');
   }
 

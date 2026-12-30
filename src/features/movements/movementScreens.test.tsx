@@ -1,23 +1,18 @@
 /**
  * The movement screens end to end: the real routes and real SQLite. Only the native pieces are
- * replaced: the database connection, the date dialog and Android's alert.
+ * replaced: the database connection and the date dialog.
  */
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { renderRouter } from 'expo-router/testing-library';
+import { act, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Alert, type AlertButton } from 'react-native';
 
-import RootLayout from '@/app/_layout';
-import EditMovement from '@/app/movements/[id]';
-import Index from '@/app/index';
-import AllMovements from '@/app/movements/index';
-import NewMovement from '@/app/movements/new';
 import { listCycles } from '@/data/cycles';
 import type { Db } from '@/data/db';
+import { insertFixedExpense } from '@/data/fixedExpenses';
 import { listMovements } from '@/data/movements';
 
 import { recordMovement, type NewMovement as Input } from './movementUseCases';
-import { createStartedDb } from '../cycle/testing';
+import { createStartedDb, setToday } from '../cycle/testing';
+import { answer, openApp, press, type } from '../shared/testApp';
 
 let mockDb: Db;
 jest.mock('@/data/useDb', () => ({ useDb: () => mockDb }));
@@ -34,36 +29,14 @@ jest.mock('@expo/ui/community/datetime-picker', () => ({
   },
 }));
 
-const alert = jest.spyOn(Alert, 'alert');
-
 beforeEach(async () => {
   mockDb = await createStartedDb();
   mockPicker = null;
-  alert.mockReset();
 });
+afterEach(() => jest.useRealTimers());
 
-const open = (initialUrl = '/') =>
-  renderRouter(
-    {
-      _layout: RootLayout,
-      index: Index,
-      'movements/index': AllMovements,
-      'movements/new': NewMovement,
-      'movements/[id]': EditMovement,
-    },
-    { initialUrl },
-  );
-
-const press = (name: string | RegExp, role = 'button') =>
-  fireEvent.press(screen.getByRole(role as 'button', { name }));
-const type = (label: string, text: string) =>
-  fireEvent.changeText(screen.getByLabelText(label), text);
-
-/** Presses a button of the last alert. */
-async function answer(text: string) {
-  const buttons = alert.mock.calls.at(-1)![2] as AlertButton[];
-  await act(async () => buttons.find((b) => b.text === text)!.onPress!());
-}
+/** The question or the notice that is open. */
+const dialog = async () => within(await screen.findByTestId('dialog'));
 
 const seed = (kind: Input['kind'], amountCents: number, date: string, note = '') =>
   recordMovement(mockDb, {
@@ -83,25 +56,25 @@ async function seedTwoCycles() {
 }
 
 describe('recording', () => {
-  it('goes from an empty list to an expense in the list, with the new balance', async () => {
-    await open();
-    expect(await screen.findByText('0 €')).toBeTruthy();
-    expect(screen.getByText(/No movements yet/)).toBeTruthy();
+  it('goes from an empty list to an expense in the list, and says what I can spend', async () => {
+    await openApp('/movements');
+    expect(await screen.findByText('No movements yet')).toBeTruthy();
 
-    await press('Add movement');
+    await press('Record the first one');
     await type('Amount', '12,50');
     await press('Eating out', 'radio');
     await type('Note', 'Pizza');
     await press('Save');
 
-    expect(await screen.findByText('Expense · Eating out')).toBeTruthy();
-    expect(screen.getByText('Pizza')).toBeTruthy();
-    expect(screen.getByText('Balance −12.50 €')).toBeTruthy();
+    expect(await screen.findByText('Expense saved. You can spend −12.50 €.')).toBeTruthy();
+    expect((await screen.findAllByText('Expense · Eating out')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Pizza').length).toBeGreaterThan(0);
+    expect(screen.queryByText('No movements yet')).toBeNull();
+    expect(screen.queryByLabelText('Amount')).toBeNull();
   });
 
   it('a salary has no category and opens its cycle', async () => {
-    await open();
-    await screen.findByText('0 €');
+    await openApp('/movements');
     await press('Add movement');
     await press('Eating out', 'radio');
     await press('Salary', 'radio');
@@ -110,26 +83,49 @@ describe('recording', () => {
     await type('Amount', '2000');
     await press('Save');
 
+    expect(await screen.findByText('Salary saved. You can spend 2,000 €.')).toBeTruthy();
     expect(await screen.findByText('+2,000 €')).toBeTruthy();
     expect(await listCycles(mockDb)).toHaveLength(1);
   });
 
+  it('R24: a salary below the fixed costs is saved, and I am told', async () => {
+    await insertFixedExpense(mockDb, {
+      name: 'Rent',
+      amountCents: 70000,
+      frequency: 'monthly',
+      nextDate: '2099-01-05',
+      paymentDay: 5,
+      category: 'housing',
+      active: true,
+    });
+    await openApp('/movements/new');
+    await press('Salary', 'radio');
+    await type('Amount', '500');
+    await press('Save');
+
+    expect(
+      (await dialog()).getByText('The salary is saved. This cycle has no savings goal.'),
+    ).toBeTruthy();
+    await answer('OK');
+    expect(screen.queryByTestId('dialog')).toBeNull();
+    expect(await listCycles(mockDb)).toHaveLength(1);
+  });
+
   it('says what is wrong, keeps what I typed and saves nothing', async () => {
-    await open();
-    await screen.findByText('0 €');
-    await press('Add movement');
+    await openApp('/movements/new');
     await type('Amount', '1.234');
     await press('Save');
 
     expect(await screen.findByText(/Enter an amount above 0/)).toBeTruthy();
     expect(screen.getByText('Choose a category.')).toBeTruthy();
+    expect(screen.getByText('Not saved: check the fields marked in red.')).toBeTruthy();
     expect(screen.getByLabelText('Amount').props.value).toBe('1.234');
     expect(await listMovements(mockDb)).toEqual([]);
   });
 
   it('R28: the date dialog ends today, and the picked date is saved', async () => {
-    await open();
-    await screen.findByText('0 €');
+    setToday('2026-12-30');
+    await openApp('/movements');
     await press('Add movement');
     await type('Amount', '5');
     await press('Health', 'radio');
@@ -138,12 +134,12 @@ describe('recording', () => {
     await act(async () => mockPicker!.onValueChange({}, new Date(2026, 1, 3, 0, 10)));
     await press('Save');
 
-    expect(await screen.findByText('3 Feb 2026')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: '3 Feb' })).toBeTruthy();
+    expect((await listMovements(mockDb))[0].date).toBe('2026-02-03');
   });
 
   it('two fast taps on Save record it once', async () => {
-    await open();
-    await screen.findByText('0 €');
+    await openApp('/movements');
     await press('Add movement');
     await type('Amount', '5');
     await press('Health', 'radio');
@@ -154,84 +150,151 @@ describe('recording', () => {
       save.props.onClick({});
     });
 
-    await screen.findByText('Expense · Health');
+    await screen.findByText(/^Expense saved/);
     expect(await listMovements(mockDb)).toHaveLength(1);
     // Without the guard, the second save breaks the transaction of the first one.
-    expect(alert).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('dialog')).toBeNull();
+  });
+
+  it('is saved even if what I can spend cannot be read', async () => {
+    await openApp('/movements/new');
+    await type('Amount', '5');
+    await press('Health', 'radio');
+    const transaction = mockDb.withTransactionAsync.bind(mockDb);
+    mockDb.withTransactionAsync = async (task) => {
+      await transaction(task);
+      jest.spyOn(mockDb, 'getAllAsync').mockRejectedValueOnce(new Error('Busy'));
+    };
+    await press('Save');
+
+    expect(await screen.findByText('Expense saved.')).toBeTruthy();
+    expect(screen.queryByTestId('dialog')).toBeNull();
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+    expect(await listMovements(mockDb)).toHaveLength(1);
+  });
+});
+
+describe('the list', () => {
+  it('groups the movements by day, with the year only when it is another one', async () => {
+    setToday('2026-12-30');
+    await seed('expense', 1000, '2025-12-30', 'Last year');
+    await seed('expense', 1000, '2026-12-28', 'Monday');
+    await seed('expense', 1000, '2026-12-29', 'Tuesday');
+    await seed('expense', 1000, '2026-12-30', 'Bread');
+    await seed('expense', 1000, '2026-12-30', 'Milk');
+    await openApp('/movements');
+
+    const list = within(await screen.findByTestId('movement-list'));
+    const texts = list
+      .getAllByText(/^(Today|Yesterday|\d+ [A-Z].*|Last year|Monday|Tuesday|Bread|Milk)$/)
+      .map(({ props }) => props.children as string);
+    expect(texts).toEqual([
+      ...['Today', 'Milk', 'Bread'],
+      ...['Yesterday', 'Tuesday'],
+      ...['28 Dec', 'Monday'],
+      ...['30 Dec 2025', 'Last year'],
+    ]);
+    expect(list.getByRole('header', { name: 'Yesterday' })).toBeTruthy();
+  });
+
+  it('keeps the chosen view when a form opens and closes over it', async () => {
+    await openApp('/movements');
+    await press('By category', 'radio');
+    await press('Record an expense');
+    await screen.findByLabelText('Amount');
+    await press('Close');
+
+    expect(screen.getByRole('radio', { name: 'By category' })).toBeChecked();
+    expect(screen.getByText('Nothing spent yet')).toBeTruthy();
   });
 });
 
 describe('correcting', () => {
   it('R27: shows the effect of a change in a previous cycle and waits for my answer', async () => {
     await seedTwoCycles();
-    await open();
-    await screen.findByText('New one');
-    await press('All movements');
-    await screen.findByText('Old one');
+    await openApp('/movements');
     await press(/Old one/);
     expect((await screen.findByLabelText('Amount')).props.value).toBe('50');
     await type('Amount', '15');
     await press('Save');
 
-    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-    expect(alert.mock.calls[0][1]).toBe(
-      'This change modifies your current balance by +35 €. Continue?',
-    );
+    const message = 'This change modifies your current balance by +35 €. Continue?';
+    expect((await dialog()).getByText(message)).toBeTruthy();
     await answer('Cancel');
     expect((await listMovements(mockDb)).map((m) => m.amountCents)).toContain(5000);
     expect(screen.getByLabelText('Amount').props.value).toBe('15');
 
     await press('Save');
-    await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
     await answer('Continue');
     // Back in the list that opened it.
     expect(await screen.findByText('−15 €')).toBeTruthy();
-    await act(async () => router.back());
-    expect(await screen.findByText('Balance 3,935 €')).toBeTruthy();
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+    expect(screen.getByText('Expense saved. You can spend 3,935 €.')).toBeTruthy();
   });
 
   it('saves a change in the current cycle without asking', async () => {
     await seedTwoCycles();
-    await open();
-    await screen.findByText('New one');
+    await openApp('/movements');
     await press(/New one/);
-    await screen.findByLabelText('Amount');
     await type('Amount', '40');
     await press('Save');
 
-    expect(await screen.findByText('Balance 3,910 €')).toBeTruthy();
-    expect(alert).not.toHaveBeenCalled();
+    expect(await screen.findByText('Expense saved. You can spend 3,910 €.')).toBeTruthy();
+    expect(screen.queryByTestId('dialog')).toBeNull();
   });
 
   it('D2: deleting a salary warns about its cycle', async () => {
     await seedTwoCycles();
-    await open();
-    await screen.findByText('New one');
-    await press(/25 Feb 2026/);
-    await screen.findByLabelText('Amount');
+    const salary = (await listMovements(mockDb)).find(({ date }) => date === '2026-02-25')!;
+    await openApp('/movements');
+    await screen.findByText(/New one/);
+    await act(async () => router.navigate(`/movements/${salary.id}`));
     await press('Delete');
 
-    await waitFor(() => expect(alert).toHaveBeenCalled());
-    expect(alert.mock.calls[0][1]).toBe(
-      'The cycle this salary started is deleted too. This cannot be undone.',
-    );
+    const message = 'The cycle this salary started is deleted too. This cannot be undone.';
+    expect((await dialog()).getByText(message)).toBeTruthy();
     await answer('Delete');
-    expect(await screen.findByText('Balance 1,900 €')).toBeTruthy();
+
+    expect(await screen.findByText('Movement deleted.')).toBeTruthy();
+    expect(await screen.findAllByText('+2,000 €')).toHaveLength(1);
     expect(await listCycles(mockDb)).toHaveLength(1);
+    await press('Home', 'tab');
+    expect((await screen.findAllByText(/1,900 €/)).length).toBeGreaterThan(0);
+  });
+
+  it('deletes nothing if I cancel', async () => {
+    await seedTwoCycles();
+    await openApp('/movements');
+    await press(/New one/);
+    await press('Delete');
+    await answer('Cancel');
+
+    expect(screen.getByLabelText('Amount')).toBeTruthy();
+    expect(screen.queryByText('Movement deleted.')).toBeNull();
+    expect((await listMovements(mockDb)).map(({ note }) => note)).toContain('New one');
   });
 
   it('keeps the form open when saving fails', async () => {
     await seedTwoCycles();
-    await open();
-    await screen.findByText('New one');
+    await openApp('/movements');
     await press(/New one/);
-    await screen.findByLabelText('Amount');
+    await type('Amount', '40');
     await mockDb.execAsync('DROP TABLE cycles');
     await press('Save');
 
-    await waitFor(() => expect(alert).toHaveBeenCalled());
-    expect(alert.mock.calls[0][0]).toBe('Something went wrong');
-    expect(screen.getByLabelText('Amount')).toBeTruthy();
+    expect((await dialog()).getByText('It was not saved')).toBeTruthy();
+    await answer('OK');
+    expect(screen.getByLabelText('Amount').props.value).toBe('40');
+    expect(screen.queryByText(/^Expense saved/)).toBeNull();
+  });
+
+  it('a link to a movement that was deleted says so, and leads out', async () => {
+    await openApp('/movements/99');
+    expect(await screen.findByText('This movement no longer exists.')).toBeTruthy();
+    await press('Go back');
+
+    expect(screen.queryByText('This movement no longer exists.')).toBeNull();
+    expect(screen).toHavePathname('/');
   });
 });
 
@@ -250,7 +313,7 @@ describe('navigation', () => {
     ['"Add movement"', 'Add movement'],
   ])('a double tap on %s opens one form', async (_where, name) => {
     await seedTwoCycles();
-    await open();
+    await openApp('/movements');
     await screen.findByText('New one');
     await doubleTap(name);
     await screen.findByLabelText('Amount');
@@ -261,8 +324,8 @@ describe('navigation', () => {
     expect(screen.getByText('New one')).toBeTruthy();
   });
 
-  it('saving goes to the list even when the form was the first screen', async () => {
-    await open('/movements/new');
+  it('saving goes to the first screen when the form was opened from a link', async () => {
+    await openApp('/movements/new');
     await type('Amount', '30');
     await press('Health', 'radio');
     await press('Save');
@@ -271,9 +334,23 @@ describe('navigation', () => {
     expect(screen.queryByLabelText('Amount')).toBeNull();
   });
 
+  it('asks before losing what I wrote', async () => {
+    await openApp('/movements');
+    await press('Add movement');
+    // Only the type changed.
+    await press('Refund', 'radio');
+    await press('Close');
+    await answer('Keep editing');
+    expect(screen.getByRole('radio', { name: 'Refund' })).toBeChecked();
+
+    await press('Close');
+    await answer('Leave');
+    expect(screen.queryByLabelText('Amount')).toBeNull();
+    expect(await listMovements(mockDb)).toEqual([]);
+  });
+
   it('cannot leave the form while it is saving, so the list is never out of date', async () => {
-    await open();
-    await screen.findByText('0 €');
+    await openApp('/movements');
     await press('Add movement');
     await type('Amount', '30');
     await press('Health', 'radio');

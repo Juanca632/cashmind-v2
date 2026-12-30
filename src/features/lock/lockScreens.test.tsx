@@ -8,14 +8,16 @@ import {
   cancelAuthenticate,
   getEnrolledLevelAsync,
 } from 'expo-local-authentication';
-import { renderRouter } from 'expo-router/testing-library';
-import { AppState, BackHandler, Keyboard, Platform, type AppStateStatus } from 'react-native';
+import {
+  AccessibilityInfo,
+  AppState,
+  BackHandler,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  type AppStateStatus,
+} from 'react-native';
 
-import RootLayout from '@/app/_layout';
-import Index from '@/app/index';
-import NewMovement from '@/app/movements/new';
-import Settings from '@/app/settings';
-import Setup from '@/app/setup';
 import type { Db } from '@/data/db';
 import { insertFixedExpense } from '@/data/fixedExpenses';
 import { listFixedPayments } from '@/data/fixedPayments';
@@ -25,6 +27,9 @@ import { inTransaction } from '@/data/transaction';
 import { createStartedDb } from '../cycle/testing';
 import { recordMovement } from '../movements/movementUseCases';
 import { setAppLock } from '../settings/settingsUseCases';
+import { answer as answerDialog, openApp, press } from '../shared/testApp';
+import { confirm } from '../ui/Dialog';
+import { showToast } from '../ui/Toast';
 
 let mockDb: Db;
 jest.mock('@/data/useDb', () => ({ useDb: () => mockDb }));
@@ -88,20 +93,9 @@ afterEach(() => {
 });
 
 async function open(initialUrl = '/') {
-  await renderRouter(
-    {
-      _layout: RootLayout,
-      index: Index,
-      setup: Setup,
-      settings: Settings,
-      'movements/new': NewMovement,
-    },
-    { initialUrl },
-  );
+  await openApp(initialUrl);
   await act(async () => {});
 }
-
-const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 
 async function leaveFor(ms: number) {
   await appState('background');
@@ -130,7 +124,7 @@ describe('with the lock on', () => {
     expect(screen.queryByText(/€/)).toBeNull();
 
     await answer(PASSED);
-    expect(await screen.findByText('Balance 700 €')).toBeTruthy();
+    expect(await screen.findByLabelText('Balance 700 €')).toBeTruthy();
     expect(isCovered()).toBe(false);
   });
 
@@ -328,7 +322,7 @@ describe('with the lock on', () => {
   it('US3, FR-006: without an unlock on the phone it opens, and keeps my choice', async () => {
     level.mockResolvedValue(0);
     await open();
-    expect(await screen.findByText('Balance 700 €')).toBeTruthy();
+    expect(await screen.findByLabelText('Balance 700 €')).toBeTruthy();
     await leaveFor(120_000);
     expect(isCovered()).toBe(false);
     expect(authenticate).not.toHaveBeenCalled();
@@ -359,7 +353,7 @@ describe('with the lock on', () => {
     });
     await open();
     await answer(PASSED);
-    expect(await screen.findByText('Balance 650 €')).toBeTruthy();
+    expect(await screen.findByLabelText('Balance 650 €')).toBeTruthy();
     expect(await listFixedPayments(mockDb)).toMatchObject([{ date: '2026-12-05' }]);
   });
 
@@ -392,9 +386,85 @@ describe('with the lock on', () => {
   });
 });
 
+describe('questions and messages under the cover', () => {
+  beforeEach(() => setAppLock(mockDb, true));
+
+  const ask = () =>
+    confirm({ title: 'Delete the 12.50 € expense?', message: 'It is gone.', action: 'Delete' });
+
+  it.each(['ios', 'android'] as const)(
+    'R25: a question that is open is not shown until I unlock, and then it still works (%s)',
+    async (os) => {
+      jest.replaceProperty(Platform, 'OS', os);
+      await open();
+      await answer(PASSED);
+      const accepted = jest.fn();
+      await act(async () => void ask().then(accepted));
+      expect(screen.getByTestId('dialog')).toBeTruthy();
+
+      // From the moment I leave, and not only when it asks.
+      await appState('background');
+      expect(isCovered()).toBe(true);
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      jest.setSystemTime(Date.now() + 120_000);
+      await appState('active');
+      expect(isLocked()).toBe(true);
+      expect(screen.queryByTestId('dialog')).toBeNull();
+      expect(screen.queryByText(/12.50/)).toBeNull();
+
+      await answer(PASSED);
+      expect(screen.getByText('Delete the 12.50 € expense?')).toBeTruthy();
+      expect(accepted).not.toHaveBeenCalled();
+      await answerDialog('Delete');
+      expect(accepted).toHaveBeenCalledWith(true);
+      expect(screen.queryByTestId('dialog')).toBeNull();
+    },
+  );
+
+  it('R25: a question asked while it is locked waits too', async () => {
+    await open();
+    await answer(PASSED);
+    await leaveFor(120_000);
+    await act(async () => void ask());
+    expect(screen.queryByTestId('dialog')).toBeNull();
+    await answer(PASSED);
+    expect(screen.getByTestId('dialog')).toBeTruthy();
+  });
+
+  it('leaving a form that asks: it is still there, with what I typed', async () => {
+    await open('/movements/new');
+    await answer(PASSED);
+    await fireEvent.changeText(await screen.findByLabelText('Amount'), '12.50');
+    await press('Close');
+    expect(await screen.findByText('Leave without saving?')).toBeTruthy();
+    await leaveFor(120_000);
+    expect(screen.queryByText('Leave without saving?')).toBeNull();
+    await answer(PASSED);
+    await answerDialog('Keep editing');
+    expect(screen.getByLabelText('Amount').props.value).toBe('12.50');
+  });
+
+  it('R25: a message is neither seen nor read aloud under the cover', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await open();
+    await answer(PASSED);
+    await appState('background');
+    await act(async () => showToast('You can spend 700 €.'));
+    jest.setSystemTime(Date.now() + 120_000);
+    await appState('active');
+    expect(isLocked()).toBe(true);
+    expect(screen.queryByText('You can spend 700 €.')).toBeNull();
+    expect(announce).not.toHaveBeenCalled();
+
+    await answer(PASSED);
+    expect(await screen.findByText('You can spend 700 €.')).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith('You can spend 700 €.');
+  });
+});
+
 describe('with the lock off', () => {
   it('the first run never asks', async () => {
-    await updateSettings(mockDb, { startDate: null, appLock: false });
+    await updateSettings(mockDb, { startDate: null, appLock: false, theme: 'auto' });
     await open();
     expect(await screen.findByRole('button', { name: 'Keep my data' })).toBeTruthy();
     expect(authenticate).not.toHaveBeenCalled();
@@ -403,7 +473,7 @@ describe('with the lock off', () => {
   it('US1, FR-008: it is off at first, and never asks', async () => {
     expect((await getSettings(mockDb)).appLock).toBe(false);
     await open();
-    expect(await screen.findByText('Balance 700 €')).toBeTruthy();
+    expect(await screen.findByLabelText('Balance 700 €')).toBeTruthy();
     await appState('background');
     expect(isCovered()).toBe(false);
     await leaveFor(600_000);
@@ -430,6 +500,7 @@ describe('the setting', () => {
     await act(async () => {});
     expect((await lockSwitch()).props.value).toBe(true);
     expect((await getSettings(mockDb)).appLock).toBe(true);
+    expect(screen.getByText('The app lock is on.')).toBeTruthy();
 
     await leaveFor(120_000);
     expect(isLocked()).toBe(true);
@@ -530,7 +601,7 @@ describe('the setting', () => {
   it('keeps the start date', async () => {
     const { startDate } = await getSettings(mockDb);
     await setAppLock(mockDb, true);
-    expect(await getSettings(mockDb)).toEqual({ startDate, appLock: true });
+    expect(await getSettings(mockDb)).toEqual({ startDate, appLock: true, theme: 'auto' });
   });
 
   it('US3, FR-010: without an unlock on the phone it is off and disabled, until there is one', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
 import { listPockets } from '@/data/pockets';
 import { useDb } from '@/data/useDb';
@@ -20,22 +20,28 @@ import {
   type Pocket,
 } from '@/domain/types';
 
-import { colors } from '../colors';
 import { problemText } from '../savings/problemText';
-import { confirm } from '../shared/confirm';
 import {
   DateField,
   DestructiveButton,
   FormScreen,
+  NotSaved,
   Options,
   PrimaryButton,
   TextField,
 } from '../shared/formControls';
-import { CATEGORY_LABELS } from '../shared/labels';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '../shared/labels';
 import { effectText } from '../shared/preview';
 import { today, toLocalDate } from '../shared/today';
 import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
+import { AppText } from '../ui/AppText';
+import { Note } from '../ui/Card';
+import { confirm, notify } from '../ui/Dialog';
+import { haptics } from '../ui/haptics';
+import { Segmented } from '../ui/Segmented';
+import { useMarkDirty } from '../ui/sheetGuard';
+import { showToast } from '../ui/Toast';
 import { KIND_LABELS } from './labels';
 import {
   editMovement,
@@ -45,10 +51,13 @@ import {
   recordMovement,
   removeMovement,
 } from './movementUseCases';
+import { savedText } from './savedText';
 
 interface Props {
   /** The movement to edit; without it, the form records a new one. */
   movement?: Movement;
+  /** The kind that a new one has at first. */
+  startsAs?: RecordableKind;
   /** Called after saving or deleting. */
   onDone: () => void;
 }
@@ -56,12 +65,12 @@ interface Props {
 /** The option of "Paid from" that is not a pocket. */
 const FREE = 'free';
 
-export function MovementForm({ movement, onDone }: Props) {
+export function MovementForm({ movement, startsAs = 'expense', onDone }: Props) {
   const db = useDb();
   const { busy, run } = useFormAction(onDone);
   const firstDate = useFirstDate();
 
-  const [newKind, setNewKind] = useState<RecordableKind>('expense');
+  const [newKind, setNewKind] = useState<RecordableKind>(startsAs);
   const [amount, setAmount] = useState(movement ? centsToInput(movement.amountCents) : '');
   const [date, setDate] = useState(movement?.date ?? today());
   const [pickedCategory, setPickedCategory] = useState<Category | null>(movement?.category ?? null);
@@ -89,6 +98,7 @@ export function MovementForm({ movement, onDone }: Props) {
   const names = new Map(pockets.map(({ id, name }) => [id, name]));
   /** Open savings pockets, and the one that already pays this expense. */
   const paying = payingPockets(pockets, movement?.fromPocketId ?? null);
+  const choosesPocket = kind === 'expense' && paying.length > 0;
 
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
@@ -112,8 +122,12 @@ export function MovementForm({ movement, onDone }: Props) {
         return false;
       }
       const { salaryCoversFixedCosts } = await recordMovement(db, { kind: newKind, ...changes });
-      if (!salaryCoversFixedCosts) {
-        Alert.alert(
+      haptics.saved();
+      if (salaryCoversFixedCosts) {
+        showToast(await savedText(db, kind));
+      } else {
+        // It already says that the salary is saved.
+        notify(
           'Your salary does not cover your fixed costs',
           'The salary is saved. This cycle has no savings goal.',
         );
@@ -134,13 +148,15 @@ export function MovementForm({ movement, onDone }: Props) {
       if (!accepted) return false;
     }
     await editMovement(db, movement.id, changes);
+    haptics.saved();
+    showToast(await savedText(db, kind));
     return true;
   }
 
   async function remove(id: number): Promise<boolean> {
     const preview = await previewChange(db, id, null);
     if (preview.problem) {
-      Alert.alert('This movement cannot be deleted', problemText(preview.problem, null, names));
+      notify('This movement cannot be deleted', problemText(preview.problem, null, names));
       return false;
     }
     const message = [
@@ -156,21 +172,17 @@ export function MovementForm({ movement, onDone }: Props) {
     });
     if (!accepted) return false;
     await removeMovement(db, id);
+    haptics.deleted();
+    showToast('Movement deleted.');
     return true;
   }
 
   return (
-    <FormScreen>
+    <FormScreen title={movement ? 'Edit movement' : 'New movement'}>
       {movement ? (
-        <Text style={styles.kind}>{KIND_LABELS[kind]}</Text>
+        <AppText variant="section">{KIND_LABELS[kind]}</AppText>
       ) : (
-        <Options
-          label="Type"
-          options={RECORDABLE_KINDS}
-          labels={KIND_LABELS}
-          selected={newKind}
-          onSelect={setNewKind}
-        />
+        <KindChoice selected={newKind} onSelect={setNewKind} />
       )}
       <TextField
         label="Amount (€)"
@@ -188,12 +200,13 @@ export function MovementForm({ movement, onDone }: Props) {
           label="Category"
           options={CATEGORIES}
           labels={CATEGORY_LABELS}
+          icons={CATEGORY_ICONS}
           selected={pickedCategory}
           onSelect={setPickedCategory}
           error={errors.category && 'Choose a category.'}
         />
       ) : null}
-      {kind === 'expense' && paying.length > 0 ? (
+      {choosesPocket ? (
         <Options
           label="Paid from"
           options={[FREE, ...paying.map(({ id }) => String(id))]}
@@ -220,6 +233,12 @@ export function MovementForm({ movement, onDone }: Props) {
         value={note}
         onChangeText={setNote}
       />
+      {problem && !choosesPocket ? (
+        <Note tint="danger" title="It was not saved">
+          {problem}
+        </Note>
+      ) : null}
+      {Object.keys(errors).length > 0 || (problem && choosesPocket) ? <NotSaved /> : null}
       <PrimaryButton title="Save" disabled={busy} onPress={() => run(save)} />
       {movement ? (
         <DestructiveButton
@@ -232,6 +251,24 @@ export function MovementForm({ movement, onDone }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  kind: { fontSize: 20, fontWeight: '600', color: colors.text },
-});
+interface KindChoiceProps {
+  selected: RecordableKind;
+  onSelect: (kind: RecordableKind) => void;
+}
+
+function KindChoice({ selected, onSelect }: KindChoiceProps) {
+  const markDirty = useMarkDirty();
+  const { width, fontScale } = useWindowDimensions();
+  const choice = { label: 'Type', options: RECORDABLE_KINDS, labels: KIND_LABELS, selected };
+  // The four names do not fit in one line on a small phone or with large text.
+  if (width < 360 * fontScale) return <Options {...choice} onSelect={onSelect} />;
+  return (
+    <Segmented
+      {...choice}
+      onSelect={(kind) => {
+        markDirty();
+        onSelect(kind);
+      }}
+    />
+  );
+}

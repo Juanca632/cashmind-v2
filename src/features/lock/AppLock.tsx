@@ -14,6 +14,7 @@ import { useDb } from '@/data/useDb';
 import { shouldLock } from '@/domain/appLock';
 
 import { setAppLock } from '../settings/settingsUseCases';
+import { Covered } from '../ui/covered';
 import { LockCover } from './LockCover';
 import {
   askForUnlock,
@@ -174,7 +175,7 @@ export function AppLock({ children }: { children: ReactNode }) {
   if (enabled === null) return null;
   return (
     <LockContext value={{ enabled, change }}>
-      {hasOpened ? children : null}
+      <Covered value={phase !== 'open'}>{hasOpened ? children : null}</Covered>
       {phase === 'open' ? null : (
         <LockCover locked={phase === 'locked'} problem={problem} onUnlock={() => void unlock()} />
       )}
