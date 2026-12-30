@@ -3,6 +3,7 @@ import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -93,6 +94,8 @@ export function TextField({ label, error, large, onChangeText, ...input }: TextF
         {label}
       </AppText>
       <TextInput
+        // A new amount replaces the old one, instead of mixing with it.
+        selectTextOnFocus={large}
         maxFontSizeMultiplier={large ? BIG_TEXT_SCALE : TEXT_SCALE}
         accessibilityLabel={label}
         style={[
@@ -255,6 +258,8 @@ export function Options<T extends string>({
                 checked && styles.optionChecked,
               ]}
               onPress={() => {
+                // The keyboard of the amount covers what is below.
+                Keyboard.dismiss();
                 if (!checked) {
                   haptics.chosen();
                   markDirty();

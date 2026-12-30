@@ -26,6 +26,7 @@ import { CATEGORY_ICONS, CATEGORY_LABELS } from '../shared/labels';
 import { beforeStartText, useFirstDate } from '../shared/startDate';
 import { toLocalDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { without } from '../shared/without';
 import { AppText } from '../ui/AppText';
 import { confirm } from '../ui/Dialog';
 import { haptics } from '../ui/haptics';
@@ -111,7 +112,10 @@ export function FixedCostForm({ fixedCost, onDone }: Props) {
         accessibilityLabel="Amount"
         large
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={(text) => {
+          setAmount(text);
+          setErrors(without(errors, 'amount'));
+        }}
         keyboardType="decimal-pad"
         placeholder="0.00"
         autoFocus={!fixedCost}
@@ -120,7 +124,10 @@ export function FixedCostForm({ fixedCost, onDone }: Props) {
       <TextField
         label="Name"
         value={name}
-        onChangeText={setName}
+        onChangeText={(text) => {
+          setName(text);
+          setErrors(without(errors, 'name'));
+        }}
         placeholder="Rent"
         error={errors.name && 'Enter a name.'}
       />
@@ -130,7 +137,10 @@ export function FixedCostForm({ fixedCost, onDone }: Props) {
         labels={CATEGORY_LABELS}
         icons={CATEGORY_ICONS}
         selected={category}
-        onSelect={setCategory}
+        onSelect={(chosen) => {
+          setCategory(chosen);
+          setErrors(without(errors, 'category'));
+        }}
         error={errors.category && 'Choose a category.'}
       />
       <View style={styles.group}>
@@ -150,7 +160,10 @@ export function FixedCostForm({ fixedCost, onDone }: Props) {
         <DateField
           label="Next payment"
           value={nextDate}
-          onChange={setNextDate}
+          onChange={(chosen) => {
+            setNextDate(chosen);
+            setErrors(without(errors, 'nextDate'));
+          }}
           minimumDate={toLocalDate(firstDate)}
           error={
             errors.nextDate === 'before_start'

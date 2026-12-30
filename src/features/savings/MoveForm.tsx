@@ -24,6 +24,7 @@ import { effectText } from '../shared/preview';
 import { today, toLocalDate } from '../shared/today';
 import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
+import { without } from '../shared/without';
 import { AppText } from '../ui/AppText';
 import { Card } from '../ui/Card';
 import { confirm, notify } from '../ui/Dialog';
@@ -63,6 +64,12 @@ export function MoveForm({ pocket, direction, data, movement, onDone }: Props) {
   const names = new Map([[pocket.id, pocket.name]]);
   const typedCents = parseEuros(amount);
   const title = direction === 'in' ? `Move to ${pocket.name}` : `Take out of ${pocket.name}`;
+
+  function changeAmount(text: string) {
+    setAmount(text);
+    setErrors(without(errors, 'amount'));
+    setProblem(null);
+  }
 
   async function save(): Promise<boolean> {
     const amountCents = parseEuros(amount);
@@ -133,7 +140,7 @@ export function MoveForm({ pocket, direction, data, movement, onDone }: Props) {
         accessibilityLabel="Amount"
         large
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={changeAmount}
         keyboardType="decimal-pad"
         placeholder="0.00"
         autoFocus={!movement}
@@ -153,7 +160,7 @@ export function MoveForm({ pocket, direction, data, movement, onDone }: Props) {
           <QuickAmounts
             moves={quickMoves(pocket.id, direction, today(), data.now)}
             selectedCents={typedCents}
-            onSelect={(cents) => setAmount(centsToInput(cents))}
+            onSelect={(cents) => changeAmount(centsToInput(cents))}
           />
           <After
             data={data}
@@ -168,7 +175,11 @@ export function MoveForm({ pocket, direction, data, movement, onDone }: Props) {
       <DateField
         label="Date"
         value={date}
-        onChange={setDate}
+        onChange={(chosen) => {
+          setDate(chosen);
+          setErrors(without(errors, 'date'));
+          setProblem(null);
+        }}
         minimumDate={toLocalDate(firstDate)}
         maximumDate={new Date()}
         error={dateErrorText(errors.date, firstDate)}

@@ -14,7 +14,6 @@ import {
   BackHandler,
   Keyboard,
   Platform,
-  StyleSheet,
   type AppStateStatus,
 } from 'react-native';
 

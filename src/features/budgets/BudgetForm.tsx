@@ -1,12 +1,14 @@
 import { useState } from 'react';
 
 import { useDb } from '@/data/useDb';
+import { maxBudgetCents } from '@/domain/budgets';
 import { centsToInput, formatEuros, parseEuros } from '@/domain/money';
 import type { IsoDate } from '@/domain/types';
 
 import { DateField, FormScreen, PrimaryButton, TextField } from '../shared/formControls';
 import { today, toLocalDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { without } from '../shared/without';
 import { AppText } from '../ui/AppText';
 import { haptics } from '../ui/haptics';
 import { showToast } from '../ui/Toast';
@@ -53,7 +55,10 @@ export function BudgetForm({ data, freeCents, onDone }: Props) {
       <TextField
         label="Name"
         value={name}
-        onChangeText={setName}
+        onChangeText={(text) => {
+          setName(text);
+          setProblem(problem && without(problem, 'name'));
+        }}
         placeholder="Birthday gift, Car repair…"
         autoFocus={!data}
         error={problem?.name && 'Enter a name.'}
@@ -63,19 +68,32 @@ export function BudgetForm({ data, freeCents, onDone }: Props) {
         accessibilityLabel="Amount"
         large
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={(text) => {
+          setAmount(text);
+          setProblem(problem && without(problem, 'amount'));
+        }}
         keyboardType="decimal-pad"
         placeholder="0.00"
         error={problem ? amountError(problem) : undefined}
       />
-      <AppText variant="label" color="textMuted" style={CENTRED}>
-        Free balance: {formatEuros(freeCents)}
-      </AppText>
+      {problem?.amount === 'too_high' ? null : (
+        <AppText variant="label" color="textMuted" style={CENTRED}>
+          {data
+            ? `You can set aside up to ${formatEuros(maxBudgetCents(freeCents, data.amountCents))}.`
+            : `Free balance: ${formatEuros(freeCents)}`}
+        </AppText>
+      )}
       <DateField
         label="Date (optional)"
         value={dueDate}
-        onChange={setDueDate}
-        onClear={() => setDueDate(null)}
+        onChange={(chosen) => {
+          setDueDate(chosen);
+          setProblem(problem && without(problem, 'dueDate'));
+        }}
+        onClear={() => {
+          setDueDate(null);
+          setProblem(problem && without(problem, 'dueDate'));
+        }}
         minimumDate={toLocalDate(today())}
         error={problem?.dueDate && 'Choose today or a later date.'}
       />

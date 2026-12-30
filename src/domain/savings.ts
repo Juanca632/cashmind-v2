@@ -220,7 +220,7 @@ export interface MoneyNow {
 export interface MoveResult {
   freeCents: number;
   pocketCents: number;
-  /** R11: this move is the one that reaches the goal of the cycle. */
+  /** R11: this move fits, and is the one that reaches the goal of the cycle. */
   reachesGoal: boolean;
 }
 
@@ -233,10 +233,11 @@ export function moveResult(
   const after = [...movements, asMovement(draft)];
   const pending = (list: readonly Movement[]) =>
     cycleSavings(cycles, list, pockets)?.pendingCents ?? 0;
+  const freeCents = freeBalance(after, startDate);
   return {
-    freeCents: freeBalance(after, startDate),
+    freeCents,
     pocketCents: pocketBalance(after, pocketId, startDate),
-    reachesGoal: pending(movements) > 0 && pending(after) === 0,
+    reachesGoal: freeCents >= 0 && pending(movements) > 0 && pending(after) === 0,
   };
 }
 

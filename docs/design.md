@@ -34,19 +34,19 @@ Manrope, in three weights. `AppText` has the sizes: `figure`, `title`, `heading`
 
 ## Pieces
 
-| Piece                                     | Use                                                    |
-| ----------------------------------------- | ------------------------------------------------------ |
-| `TabBar`                                  | Home, Movements, +, Pockets, Plan                      |
-| `TabHeader`, `ScrollScreen`               | The top and the body of a screen                       |
-| `Sheet` (through `FormScreen title`)      | Every form: it comes up over the screen that opened it |
-| `Card`, `SectionTitle`, `Row`, `IconTile` | Lists                                                  |
-| `Button`, `LinkButton`, `IconButton`      | One `primary` per screen                               |
-| `TextField`, `DateField`, `Options`       | Fields, with their error under them                    |
-| `Segmented`                               | Two to four short options                              |
-| `Note`                                    | A message that stays in the screen, with what I can do |
-| `Empty`                                   | A list with nothing in it, with how to begin           |
-| `confirm`, `notify`                       | A question, or something I must know                   |
-| `showToast`                               | Something went well; it goes away by itself            |
+| Piece                                     | Use                                                     |
+| ----------------------------------------- | ------------------------------------------------------- |
+| `TabBar`                                  | Home, Movements, +, Pockets, Plan                       |
+| `TabHeader`, `ScrollScreen`               | The top and the body of a screen                        |
+| `Sheet` (through `FormScreen title`)      | Every form: it comes up over the screen that opened it  |
+| `Card`, `SectionTitle`, `Row`, `IconTile` | Lists                                                   |
+| `Button`, `LinkButton`, `IconButton`      | One `primary` per screen                                |
+| `TextField`, `DateField`, `Options`       | Fields, with their error under them until I change them |
+| `Segmented`                               | Two to four short options                               |
+| `Note`                                    | A message that stays in the screen, with what I can do  |
+| `Empty`                                   | A list with nothing in it, with how to begin            |
+| `confirm`, `notify`                       | A question, or something I must know                    |
+| `showToast`                               | Something went well; it goes away by itself             |
 
 ## Motion
 

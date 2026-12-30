@@ -21,6 +21,7 @@ import { effectText } from '../shared/preview';
 import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { today, toLocalDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { without } from '../shared/without';
 import { AppText } from '../ui/AppText';
 import { Note } from '../ui/Card';
 import { confirm } from '../ui/Dialog';
@@ -108,7 +109,10 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
         accessibilityLabel="Amount"
         large
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={(text) => {
+          setAmount(text);
+          setErrors(without(errors, 'amount'));
+        }}
         keyboardType="decimal-pad"
         placeholder="0.00"
         error={errors.amount && 'Enter an amount above 0, with at most 2 decimals.'}
@@ -120,13 +124,19 @@ export function BudgetPaymentForm({ budget, setAsideCents, payment, onDone }: Pr
         labels={CATEGORY_LABELS}
         icons={CATEGORY_ICONS}
         selected={category}
-        onSelect={setCategory}
+        onSelect={(chosen) => {
+          setCategory(chosen);
+          setErrors(without(errors, 'category'));
+        }}
         error={errors.category && 'Choose a category.'}
       />
       <DateField
         label="Date"
         value={date}
-        onChange={setDate}
+        onChange={(chosen) => {
+          setDate(chosen);
+          setErrors(without(errors, 'date'));
+        }}
         minimumDate={toLocalDate(firstDate)}
         maximumDate={new Date()}
         error={dateErrorText(errors.date, firstDate)}

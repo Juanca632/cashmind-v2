@@ -262,6 +262,16 @@ describe('correcting', () => {
     expect(await screen.findByLabelText('Balance 1,900 €')).toBeTruthy();
   });
 
+  it('correcting a field takes away its error, and only its own', async () => {
+    await openApp('/movements/new');
+    await press('Save');
+    await type('Amount', '10');
+    expect(screen.queryByText(/Enter an amount above 0/)).toBeNull();
+    expect(screen.getByText('Choose a category.')).toBeTruthy();
+    await press('Leisure', 'radio');
+    expect(screen.queryByText(/marked in red/)).toBeNull();
+  });
+
   it('changing the kind forgets the errors of the other one', async () => {
     await openApp('/movements/new');
     await type('Amount', '10');

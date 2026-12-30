@@ -5,6 +5,7 @@ import { openingTotal, type OpeningErrors, type Openings } from '@/domain/start'
 import type { Pocket } from '@/domain/types';
 
 import { DestructiveButton, SecondaryButton, TextField } from '../shared/formControls';
+import { without } from '../shared/without';
 import { AppText } from '../ui/AppText';
 import { Card, SectionTitle } from '../ui/Card';
 import { useMarkDirty } from '../ui/sheetGuard';
@@ -16,6 +17,12 @@ interface Row {
   pocket: Pocket | null;
   name: string;
   amount: string;
+}
+
+/** `null` when no error is left. */
+function leftOf(errors: OpeningErrors): OpeningErrors | null {
+  const wrong = errors.account || errors.pockets.some((pocket) => pocket.name || pocket.amount);
+  return wrong ? errors : null;
 }
 
 /** What is typed in the fields, and what it means. */
@@ -46,7 +53,10 @@ export function useOpenings(
   return {
     openings,
     account,
-    setAccount,
+    setAccount(text: string) {
+      setAccount(text);
+      setErrors(errors && leftOf(without(errors, 'account')));
+    },
     rows,
     errors,
     setErrors,
@@ -56,6 +66,12 @@ export function useOpenings(
     },
     changeRow(key: number, change: Partial<Pick<Row, 'name' | 'amount'>>) {
       setRows(rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
+      const index = rows.findIndex((row) => row.key === key);
+      const field = change.name === undefined ? 'amount' : 'name';
+      const pockets = errors?.pockets.map((wrong, i) =>
+        i === index ? without(wrong, field) : wrong,
+      );
+      setErrors(errors && pockets ? leftOf({ ...errors, pockets }) : null);
     },
     removeRow(key: number) {
       setRows(rows.filter((row) => row.key !== key));

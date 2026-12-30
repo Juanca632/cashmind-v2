@@ -20,6 +20,7 @@ import { effectText } from '../shared/preview';
 import { formatDate, today, toLocalDate } from '../shared/today';
 import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
+import { without } from '../shared/without';
 import { AppText } from '../ui/AppText';
 import { confirm } from '../ui/Dialog';
 import { haptics } from '../ui/haptics';
@@ -96,7 +97,10 @@ export function PaymentForm({ payment, onDone }: Props) {
         accessibilityLabel="Amount"
         large
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={(text) => {
+          setAmount(text);
+          setErrors(without(errors, 'amount'));
+        }}
         keyboardType="decimal-pad"
         placeholder="0.00"
         error={errors.amount && 'Enter an amount above 0, with at most 2 decimals.'}
@@ -112,7 +116,10 @@ export function PaymentForm({ payment, onDone }: Props) {
       <DateField
         label="Date"
         value={date}
-        onChange={setDate}
+        onChange={(chosen) => {
+          setDate(chosen);
+          setErrors(without(errors, 'date'));
+        }}
         minimumDate={toLocalDate(firstDate)}
         maximumDate={new Date()}
         error={dateErrorText(errors.date, firstDate)}

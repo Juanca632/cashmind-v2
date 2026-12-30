@@ -44,7 +44,10 @@ export function PocketForm({ pocket, onDone }: Props) {
       <TextField
         label="Name"
         value={name}
-        onChangeText={setName}
+        onChangeText={(text) => {
+          setName(text);
+          setProblem(null);
+        }}
         placeholder="Livret A, Travel…"
         autoFocus
         error={problem ? ERRORS[problem] : undefined}

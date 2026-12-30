@@ -1014,7 +1014,10 @@ describe('R11: what a move will do', () => {
   it('a move that does not fit ends below 0', () => {
     const list = [...afterSalary(), opening(10000, LIVRET)];
     expect(moveResult(LIVRET, move('out', 15000), now(list)).pocketCents).toBe(-5000);
-    expect(moveResult(LIVRET, move('in', 120000), now(list)).freeCents).toBe(-10000);
+    expect(moveResult(LIVRET, move('in', 120000), now(list))).toMatchObject({
+      freeCents: -10000,
+      reachesGoal: false,
+    });
   });
 
   it('moving in offers what is left to save and round amounts, only if they fit', () => {

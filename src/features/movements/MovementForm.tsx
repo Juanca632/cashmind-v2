@@ -35,6 +35,7 @@ import { effectText } from '../shared/preview';
 import { today, toLocalDate } from '../shared/today';
 import { dateErrorText, useFirstDate } from '../shared/startDate';
 import { useFormAction } from '../shared/useFormAction';
+import { without } from '../shared/without';
 import { AppText } from '../ui/AppText';
 import { Note } from '../ui/Card';
 import { confirm, notify } from '../ui/Dialog';
@@ -197,7 +198,11 @@ export function MovementForm({ movement, startsAs = 'expense', onDone }: Props) 
         accessibilityLabel="Amount"
         large
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={(text) => {
+          setAmount(text);
+          setErrors(without(errors, 'amount'));
+          setProblem(null);
+        }}
         keyboardType="decimal-pad"
         placeholder="0.00"
         autoFocus={!movement}
@@ -210,7 +215,10 @@ export function MovementForm({ movement, startsAs = 'expense', onDone }: Props) 
           labels={CATEGORY_LABELS}
           icons={CATEGORY_ICONS}
           selected={pickedCategory}
-          onSelect={setPickedCategory}
+          onSelect={(chosen) => {
+            setPickedCategory(chosen);
+            setErrors(without(errors, 'category'));
+          }}
           error={errors.category && 'Choose a category.'}
         />
       ) : null}
@@ -223,14 +231,21 @@ export function MovementForm({ movement, startsAs = 'expense', onDone }: Props) 
             ...Object.fromEntries(paying.map(({ id, name }) => [String(id), name])),
           }}
           selected={fromPocketId === null ? FREE : String(fromPocketId)}
-          onSelect={(option) => setFromPocketId(option === FREE ? null : Number(option))}
+          onSelect={(option) => {
+            setFromPocketId(option === FREE ? null : Number(option));
+            setProblem(null);
+          }}
           error={problem ?? undefined}
         />
       ) : null}
       <DateField
         label="Date"
         value={date}
-        onChange={setDate}
+        onChange={(chosen) => {
+          setDate(chosen);
+          setErrors(without(errors, 'date'));
+          setProblem(null);
+        }}
         minimumDate={toLocalDate(firstDate)}
         maximumDate={new Date()}
         error={dateErrorText(errors.date, firstDate)}
