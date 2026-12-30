@@ -30,6 +30,6 @@
 - [x] T012 Look at the real app in the simulator, also with large text
 - [x] T013 `constitution-reviewer` and `/code-review high`; each real bug gets a failing test before its fix
 - [x] T014 Check the tests with planted bugs
-- [x] T015 [P] Update docs/agent-workflow.md, the README files and the mentions of "R1–R28" (not the constitution: it needs a new version)
+- [x] T015 [P] Update docs/agent-workflow.md, the README files and the mentions of "R1–R28" (constitution 2.0.1)
 - [x] T016 Run lint, typecheck, tests and `npx expo-doctor`, and bundle the app for Android and iOS
 - [ ] T017 The developer tries it
