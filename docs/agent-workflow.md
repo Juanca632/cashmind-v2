@@ -53,6 +53,14 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **F10 (#19):**
+  - No new pattern. `rule-test-writer` (about 53k tokens, 108 s) wrote 37 tests of the new module while the main session gave budgets a date. All of them passed on the first implementation, which reuses the function that pays the fixed costs.
+  - The most useful check was a test of mine that failed: it closed on another screen than I expected. Budgets could now be opened from the first screen, and paying one left its closed screen behind.
+  - `/code-review high` (about 200k tokens, 154 s) found that my fix of that had the same problem when the budget is the first screen, and that on iOS opening the calendar of an overdue budget changed its date.
+  - `constitution-reviewer` (about 137k tokens, 93 s) found the iOS problem too, and that I had weakened a random test of F9: half of its budgets had a past date, so they were refused and nobody noticed.
+  - `ui-verifier` was not used: the main session seeded a database and looked at the screens itself. Two screenshots were wrong at first, because the text size only changes when the app starts again.
+  - Twenty-four planted bugs were caught, with a passing baseline.
+
 - **F9 (#18):**
   - No new pattern. `rule-test-writer` wrote 68 tests of the new module in about 55k tokens and 119 s, while the main session did the migration, the lists and the screens. All of them passed on the first implementation.
   - `constitution-reviewer` (about 174k tokens, 115 s) found no violation, but seven requirements that were tested only in part. The best one: "everything is saved, or nothing is" had no test that failed in the middle of a payment.

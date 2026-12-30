@@ -18,6 +18,7 @@ import {
 } from '../movements/movementUseCases';
 import { addFixedCost, saveSavingsPercent } from '../plan/planUseCases';
 import { closeSavingsPocket, createPocket, loadPocket } from '../savings/savingsUseCases';
+import { today } from '../shared/today';
 import {
   cancelBudget,
   changeBudget,
@@ -431,7 +432,7 @@ describe('any sequence', () => {
         const open = chosen && (await loadBudget(db, chosen.id));
         const payment = chosen && (await loadBudgetPayment(db, chosen.id));
         const amountCents = 1 + random(9000);
-        const fields = { name: 'B', amountCents, dueDate: random(2) ? date : null };
+        const fields = { name: 'B', amountCents, dueDate: random(2) ? today() : null };
 
         const action = random(6);
         if (step === 0 || action === 0) await salary(date);
@@ -495,6 +496,21 @@ describe('the date of a budget', () => {
       name: 'Book',
       dueDate: '2026-12-11',
     });
+  });
+
+  it('FR-007: an overdue budget also leaves the list when I pay it, cancel it or move its date', async () => {
+    const names = async () => (await loadHome(db)).upcoming.map((p) => [p.name, p.status]);
+    const ids: number[] = [];
+    for (const name of ['A', 'B', 'C']) {
+      await createBudget(db, gift('2026-12-11', name));
+      ids.push((await listPockets(db)).at(-1)!.id);
+    }
+    setToday('2026-12-13');
+    expect(await names()).toEqual(['A', 'B', 'C'].map((name) => [name, 'overdue']));
+    await payBudget(db, ids[0], pay(6000));
+    await cancelBudget(db, ids[1]);
+    expect(await changeBudget(db, ids[2], gift('2026-12-20', 'C'))).toBeNull();
+    expect(await names()).toEqual([['C', 'upcoming']]);
   });
 
   it('R29: leaves the upcoming payments when it is paid or cancelled, and comes back', async () => {

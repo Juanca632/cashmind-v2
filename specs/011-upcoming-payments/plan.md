@@ -53,7 +53,7 @@ src/
 └── features/
     ├── home/                        # changed: loadHome; new Upcoming.tsx
     ├── budgets/                     # changed: form, screen and use cases
-    ├── pockets/PocketRow.tsx        # changed: the date under the name
+    ├── shared/AmountRow.tsx         # was pockets/PocketRow.tsx: a line under the name
     └── shared/formControls.tsx      # changed: DateField can be cleared
 ```
 

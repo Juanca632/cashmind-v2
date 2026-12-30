@@ -42,7 +42,7 @@ All code, comments, docs, specs, commits, PRs and issues MUST be in English.
 ## Development Workflow
 
 - One GitHub issue per feature = one Spec Kit spec. Specs MUST stay short and list what is out of scope.
-- Rules a spec relies on are cited by number (R1–R29); a spec MUST NOT silently change a rule: rule changes update `docs/business-rules.md` in the same PR.
+- Rules a spec relies on are cited by number (R1–R28); a spec MUST NOT silently change a rule: rule changes update `docs/business-rules.md` in the same PR.
 - Tasks MUST be small enough to verify with a test or on the phone.
 - Lint, typecheck and tests MUST pass; `main` only accepts pull requests with a green CI.
 - The main journeys MUST be run end to end on a real phone or emulator before each release.

@@ -292,6 +292,8 @@ describe('the date (R16, R29)', () => {
     await open(`/budgets/${id}/edit`);
     await press('Date (optional), 11 Dec 2026');
     expect(toIsoDate(mockPicker!.value)).toBe('2026-12-15');
+    // Opening the calendar does not choose another date.
+    expect(screen.getByRole('button', { name: 'Date (optional), 11 Dec 2026' })).toBeTruthy();
     await choose(2026, 12, 12);
     await press('Save');
     expect(await screen.findByText('Choose today or a later date.')).toBeTruthy();
@@ -305,6 +307,15 @@ describe('the date (R16, R29)', () => {
       }),
     );
     expect(await screen.findByRole('button', { name: 'Pay' })).toBeTruthy();
+  });
+
+  it('paying a budget that was the first screen opens the pockets', async () => {
+    await open(`/budgets/${await seedBudget()}`);
+    await press('Pay');
+    await press('Leisure', 'radio');
+    await press('Pay');
+    expect(await screen.findByText(/No budgets/)).toBeTruthy();
+    expect(screen).toHavePathname('/pockets');
   });
 
   it.each(['Pay', 'Cancel budget'])(

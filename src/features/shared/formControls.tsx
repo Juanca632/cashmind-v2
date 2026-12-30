@@ -102,7 +102,9 @@ export function DateField({
 
   function toggle() {
     // iOS marks a day and says nothing if I tap it, so opening the calendar already chooses it.
-    if (Platform.OS === 'ios' && !selected) onChange(toIsoDate(initial()));
+    // Not for a date that has passed: it is kept until I choose another one. To change it to the
+    // marked day on iOS, it has to be removed first.
+    if (Platform.OS === 'ios' && !value) onChange(toIsoDate(initial()));
     setPicking((open) => !open);
   }
 
