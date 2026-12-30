@@ -53,6 +53,11 @@ How this project uses AI agents, and the **roadmap**: each issue introduces at m
 
 Newest first. One line per issue: pattern, cost, verdict.
 
+- **App design (#44):**
+  - No new pattern, but the largest use of **parallel agents** so far. The main session built the shared pieces and a brief first; then five agents redesigned one group of screens each (about 180–235k tokens and 4–8 minutes each), in the same folder and with separate files. Nothing collided. They still wrote the same small piece three times ("this no longer exists"), because none could see the others: join those by hand afterwards.
+  - Asking one of them to criticise the shared pieces paid off: an amount could be read aloud under the lock, and there was an empty screen between the splash and the app.
+  - Looking at the simulator found what 1,339 tests could not: with the largest text, words broke in the middle and small texts were bigger than the main amount.
+  - `constitution-reviewer` (about 318k tokens, 153 s) found new advice on the first screen that was wrong for some cases of R11. A general reviewer (about 314k tokens, 458 s) ran the tests again with the animations on, and found that a double tap closed two screens.
 - **F10 (#19):**
   - No new pattern. `rule-test-writer` (about 53k tokens, 108 s) wrote 37 tests of the new module while the main session gave budgets a date. All of them passed on the first implementation, which reuses the function that pays the fixed costs.
   - The most useful check was a test of mine that failed: it closed on another screen than I expected. Budgets could now be opened from the first screen, and paying one left its closed screen behind.

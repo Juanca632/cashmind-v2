@@ -3,7 +3,7 @@
  */
 import type { PocketSummary } from './savings';
 import type { FixedExpense, FixedPayment } from './types';
-import { upcomingPayments, type UpcomingInput, type UpcomingPayment } from './upcoming';
+import { dueStatus, upcomingPayments, type UpcomingInput, type UpcomingPayment } from './upcoming';
 
 // Base example of docs/business-rules.md: rent 700 € on day 5 and phone 200 € on day 12.
 const fixed = (
@@ -586,5 +586,15 @@ describe('upcomingPayments: properties over random plans', () => {
 
       expect(JSON.stringify(input)).toBe(before);
     });
+  });
+});
+
+describe('dueStatus (R29)', () => {
+  it.each([
+    ['2026-12-29', 'overdue', -1],
+    ['2026-12-30', 'today', 0],
+    ['2027-01-03', 'upcoming', 4],
+  ])('on 30 Dec, %s is %s', (date, status, days) => {
+    expect(dueStatus(date, '2026-12-30')).toEqual({ status, days });
   });
 });

@@ -1,17 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { countFrame } from '@/domain/money';
+
 import { MOTION } from '../ui/motion';
 import { useReducedMotion } from '../ui/reducedMotion';
-
-/**
- * What to draw at `progress` (from 0 to 1) of a count, slower at its end. In whole euros, so that
- * the cents do not flicker; the last one is the exact amount.
- */
-export function countFrame(fromCents: number, toCents: number, progress: number): number {
-  if (progress >= 1) return toCents;
-  const eased = 1 - (1 - progress) ** 3;
-  return Math.round((fromCents + (toCents - fromCents) * eased) / 100) * 100;
-}
 
 /**
  * An amount that counts to its new value when it changes. The first one is there at once, and all of

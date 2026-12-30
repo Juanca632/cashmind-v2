@@ -21,20 +21,15 @@ const PATHS = {
   arrowDown: 'M12 5v14M19 12l-7 7-7-7',
   swap: 'M17 4l4 4-4 4M21 8H7M7 20l-4-4 4-4M3 16h14',
   chevronRight: 'M9 18l6-6-6-6',
-  arrowLeft: 'M19 12H5M12 19l-7-7 7-7',
   close: 'M18 6 6 18M6 6l12 12',
   check: 'M20 6 9 17l-5-5',
   alert: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 7v6M12 16.5h.01',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   calendar: 'M3 5h18v16H3zM3 10h18M8 2v5M16 2v5',
-  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
   gift: 'M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z',
-  note: 'M4 4h16v12l-4 4H4zM8 9h8M8 13h5',
   edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
-  trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5',
   arrowUp: 'M12 19V5M5 12l7-7 7 7',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400',
 };
 
 export type IconName = keyof typeof PATHS;

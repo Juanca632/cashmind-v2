@@ -182,7 +182,15 @@ export function MovementForm({ movement, startsAs = 'expense', onDone }: Props) 
       {movement ? (
         <AppText variant="section">{KIND_LABELS[kind]}</AppText>
       ) : (
-        <KindChoice selected={newKind} onSelect={setNewKind} />
+        <KindChoice
+          selected={newKind}
+          onSelect={(chosen) => {
+            setNewKind(chosen);
+            // They were about the fields of the other kind.
+            setErrors({});
+            setProblem(null);
+          }}
+        />
       )}
       <TextField
         label="Amount (€)"

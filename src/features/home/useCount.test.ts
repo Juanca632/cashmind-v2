@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { countFrame, useCount } from './useCount';
+import { useCount } from './useCount';
 
 // Reanimated, which this file imports, needs its native side.
 jest.mock('../ui/motion', () => ({ MOTION: { count: 450 } }));
@@ -52,11 +52,5 @@ describe('the count of "can spend"', () => {
     const { result, rerender } = await count(69000);
     await rerender({ cents: 60050 });
     expect(result.current).toBe(60050);
-  });
-
-  it('also goes below zero', () => {
-    expect(countFrame(10000, -10000, 0)).toBe(10000);
-    expect(countFrame(10000, -10000, 0.5)).toBe(-7500);
-    expect(countFrame(10000, -10050, 1)).toBe(-10050);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { centsToInput, formatEuros, parseEuros, parseEurosOrZero } from './money';
+import { countFrame, centsToInput, formatEuros, parseEuros, parseEurosOrZero } from './money';
 
 // Small seeded generator (mulberry32) so a failing property run can be reproduced.
 function mulberry32(seed: number): () => number {
@@ -243,5 +243,13 @@ describe('parseEurosOrZero', () => {
       expect(parseEurosOrZero(text)).toBeNull();
       expect(parseEuros(text)).toBeNull();
     }
+  });
+});
+
+describe('countFrame', () => {
+  it('goes in whole euros, also below zero, and ends in the exact amount', () => {
+    expect(countFrame(10000, -10000, 0)).toBe(10000);
+    expect(countFrame(10000, -10000, 0.5)).toBe(-7500);
+    expect(countFrame(10000, -10050, 1)).toBe(-10050);
   });
 });

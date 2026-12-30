@@ -79,7 +79,7 @@ export function HomeScreen() {
   );
 }
 
-function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<HomeData> }) {
+function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<HomeData | null> }) {
   const styles = useStyles();
   const { balanceCents, savings, savingsPending, salaryTooLow, upcoming } = data;
   const startDate = use(StartDate);
@@ -160,22 +160,25 @@ function OverspentNote({ data }: { data: HomeData }) {
       title="What you can do"
       action={{ title: 'See my pockets', onPress: () => router.navigate('/pockets') }}
     >
-      If you have money in a pocket, you can take it out.
+      Spend only what you must until your next salary: from here, it comes out of money that is set
+      aside for something else.
     </Note>
   );
 }
 
 /** R11: stops the reminder without changing the plan. */
-function DoneButton({ onDone }: { onDone: () => Promise<HomeData> }) {
+function DoneButton({ onDone }: { onDone: () => Promise<HomeData | null> }) {
   const db = useDb();
   // The screen stays open, so the action never asks to close it.
   const { busy, run } = useFormAction(() => {});
 
   async function done(): Promise<boolean> {
     await setSavingsDone(db, true);
-    const { canSpendCents } = await onDone();
+    const data = await onDone();
     haptics.saved();
-    showToast(`Savings done for this cycle. You can spend ${formatEuros(canSpendCents)}.`);
+    if (data) {
+      showToast(`Savings done for this cycle. You can spend ${formatEuros(data.canSpendCents)}.`);
+    }
     return false;
   }
 

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -46,8 +46,12 @@ export function Sheet({ title, children }: { title: string; children: ReactNode 
   const { progress, close } = useOpening(MOTION.sheetIn, MOTION.sheetOut);
   const [phase, setPhase] = useState<'open' | 'closing' | 'closed'>('open');
 
+  // Two quick taps arrive before the next render.
+  const closing = useRef(false);
+
   usePreventRemove(phase !== 'closed', async ({ repeat }) => {
-    if (phase === 'closing' || guard?.isBusy()) return;
+    if (closing.current || guard?.isBusy()) return;
+    closing.current = true;
     setPhase('closing');
     if (guard?.isDirty()) {
       const accepted = await confirm({
@@ -57,7 +61,10 @@ export function Sheet({ title, children }: { title: string; children: ReactNode 
         dismiss: 'Keep editing',
         destructive: true,
       });
-      if (!accepted) return setPhase('open');
+      if (!accepted) {
+        closing.current = false;
+        return setPhase('open');
+      }
     }
     close(() => {
       setPhase('closed');

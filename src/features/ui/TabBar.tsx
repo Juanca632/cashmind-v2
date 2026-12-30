@@ -35,7 +35,9 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
         style={styles.tab}
         onPress={() => navigateToTab(route.key)}
       >
-        <Icon name={icon} size={22} color={selected ? colors.primary : colors.textMuted} />
+        <View style={[styles.mark, selected && styles.marked]}>
+          <Icon name={icon} size={22} color={selected ? colors.primary : colors.textMuted} />
+        </View>
         <AppText
           maxFontSizeMultiplier={TAB_TEXT_SCALE}
           numberOfLines={1}
@@ -79,6 +81,9 @@ const useStyles = themed((colors) => ({
   },
   tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3 },
   title: { fontFamily: FONT.bold, fontSize: 12, lineHeight: 16 },
+  // Color is not the only sign of where I am.
+  mark: { paddingHorizontal: 14, paddingVertical: 3, borderRadius: 14 },
+  marked: { backgroundColor: colors.savingsTint },
   add: {
     width: 56,
     height: 56,

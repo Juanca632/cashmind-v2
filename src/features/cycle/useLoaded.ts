@@ -12,7 +12,8 @@ import { usePaymentRuns } from './AutomaticPayments';
  */
 export function useLoaded<T>(load: (db: Db) => Promise<T>): {
   data: T | null;
-  reload: () => Promise<T>;
+  /** `null` if it cannot be read: the screen shows the error. What was saved before is saved. */
+  reload: () => Promise<T | null>;
 } {
   const db = useDb();
   const runs = usePaymentRuns();
@@ -34,10 +35,16 @@ export function useLoaded<T>(load: (db: Db) => Promise<T>): {
     }, [db, load, runs]),
   );
 
-  async function reload(): Promise<T> {
-    const loaded = await load(db);
-    setData(loaded);
-    return loaded;
+  async function reload(): Promise<T | null> {
+    try {
+      const loaded = await load(db);
+      setData(loaded);
+      return loaded;
+    } catch (e) {
+      // Not thrown: the form that called would say that nothing was saved.
+      setError(e);
+      return null;
+    }
   }
 
   // Shown by the error screen of Expo Router.

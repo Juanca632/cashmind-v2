@@ -1,6 +1,6 @@
 /** A short message at the bottom that says what has just happened. It goes away by itself. */
 import { use, useEffect, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -33,6 +33,8 @@ const subscribe = (listener: () => void) => {
 };
 
 export function showToast(text: string) {
+  // It would cover the message.
+  Keyboard.dismiss();
   update({ id: ++lastId, text });
 }
 

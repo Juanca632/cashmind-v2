@@ -259,7 +259,16 @@ describe('correcting', () => {
     expect(await screen.findAllByText('+2,000 €')).toHaveLength(1);
     expect(await listCycles(mockDb)).toHaveLength(1);
     await press('Home', 'tab');
-    expect((await screen.findAllByText(/1,900 €/)).length).toBeGreaterThan(0);
+    expect(await screen.findByLabelText('Balance 1,900 €')).toBeTruthy();
+  });
+
+  it('changing the kind forgets the errors of the other one', async () => {
+    await openApp('/movements/new');
+    await type('Amount', '10');
+    await press('Save');
+    expect(await screen.findByText('Choose a category.')).toBeTruthy();
+    await press('Salary', 'radio');
+    expect(screen.queryByText(/marked in red/)).toBeNull();
   });
 
   it('deletes nothing if I cancel', async () => {

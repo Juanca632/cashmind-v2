@@ -108,12 +108,12 @@ export function Empty({ icon, title, detail, children }: EmptyProps) {
 }
 
 /** `share` from 0 to 1. It says nothing to screen readers: the numbers are next to it. */
-export function ProgressBar({ share, tint }: { share: number; tint?: Tint }) {
+export function ProgressBar({ share }: { share: number }) {
   const styles = useStyles();
   const colors = useColors();
   return (
     <View
-      style={[styles.track, tint && { backgroundColor: colors[`${tint}Tint`] }]}
+      style={styles.track}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -124,7 +124,7 @@ export function ProgressBar({ share, tint }: { share: number; tint?: Tint }) {
           {
             width: `${share * 100}%`,
             minWidth: share > 0 ? 4 : 0,
-            backgroundColor: colors[tint ?? 'primary'],
+            backgroundColor: colors.primary,
           },
         ]}
       />

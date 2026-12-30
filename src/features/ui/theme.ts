@@ -6,7 +6,7 @@ export const LIGHT = {
   text: '#111318',
   textMuted: '#5F6673',
   line: '#E4E7EB',
-  fieldLine: '#8A929E',
+  fieldLine: '#7D8592',
   /** Filled buttons; `onPrimary` reads on top of it. */
   primary: '#065F52',
   onPrimary: '#FFFFFF',
@@ -74,7 +74,6 @@ export type Tint = 'expense' | 'income' | 'savings' | 'budget' | 'danger';
 
 /** Each weight of Manrope is its own family: use these instead of `fontWeight`. */
 export const FONT = {
-  regular: 'Manrope_400Regular',
   medium: 'Manrope_500Medium',
   semiBold: 'Manrope_600SemiBold',
   bold: 'Manrope_700Bold',
@@ -86,6 +85,6 @@ export const RADIUS = { hero: 28, sheet: 28, card: 20, field: 16, full: 999 };
 export const TOUCH = 48;
 
 /** Side margin of every screen, and the gap between its blocks. */
-export const SPACE = { screen: 16, block: 12, section: 20 };
+export const SPACE = { screen: 16, block: 12 };
 
 export const HERO_SHADOW = '0 6px 24px rgba(6, 50, 44, 0.18)';

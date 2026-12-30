@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { use, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDb } from '@/data/useDb';
@@ -53,9 +53,14 @@ export function PlanScreen() {
   );
 }
 
-const addFixedCost = () => router.navigate('/plan/fixed/new');
+/** The keyboard of the savings % would cover the sheet. */
+const openSheet = (href: Href) => {
+  Keyboard.dismiss();
+  router.navigate(href);
+};
+const addFixedCost = () => openSheet('/plan/fixed/new');
 
-function PlanForm({ plan, reload }: { plan: Plan; reload: () => Promise<Plan> }) {
+function PlanForm({ plan, reload }: { plan: Plan; reload: () => Promise<Plan | null> }) {
   const styles = useStyles();
   const startDate = use(StartDate);
   const savings = useSavingsPercent(plan, reload);
@@ -147,7 +152,7 @@ interface Problem {
  * The savings % as typed, and how to save it. The tab stays open behind the others, so what I
  * typed is kept, and the screen says that it is not saved. Without a draft, it shows the plan.
  */
-function useSavingsPercent(plan: Plan, reload: () => Promise<Plan>) {
+function useSavingsPercent(plan: Plan, reload: () => Promise<Plan | null>) {
   const db = useDb();
   const saved = plan.savingsPercent?.toString() ?? '';
   const [draft, setDraft] = useState<string | null>(null);
@@ -278,7 +283,7 @@ function FixedCostRow({ cost }: { cost: FixedExpense }) {
         `Next payment: ${formatDate(nextDate)}`,
       ]}
       amount={formatEuros(amountCents)}
-      onPress={() => router.navigate({ pathname: '/plan/fixed/[id]', params: { id: String(id) } })}
+      onPress={() => openSheet({ pathname: '/plan/fixed/[id]', params: { id: String(id) } })}
     />
   );
 }

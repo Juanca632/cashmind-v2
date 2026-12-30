@@ -3,8 +3,8 @@ import { useCallback } from 'react';
 
 import type { Db } from '@/data/db';
 import { useDb } from '@/data/useDb';
-import { daysBetween } from '@/domain/dates';
 import { formatEuros } from '@/domain/money';
+import { dueStatus } from '@/domain/upcoming';
 import type { IsoDate } from '@/domain/types';
 
 import { useLoaded } from '../cycle/useLoaded';
@@ -42,9 +42,9 @@ export function BudgetScreen({ id, onCancelled }: Props) {
 /** "For 10 Jan 2027, in 11 days" */
 function dueText(dueDate: IsoDate | null): string {
   if (!dueDate) return 'No date';
-  const days = daysBetween(today(), dueDate);
-  if (days < 0) return `Overdue: it was for ${formatDate(dueDate)}`;
-  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  const { status, days } = dueStatus(dueDate, today());
+  if (status === 'overdue') return `Overdue: it was for ${formatDate(dueDate)}`;
+  const when = status === 'today' ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
   return `For ${formatDate(dueDate)}, ${when}`;
 }
 

@@ -68,11 +68,12 @@ After every action I know if it worked, and if not, what to do.
 - **FR-006**: Color MUST never be the only sign of something.
 - **FR-007**: Animations MUST be off when the phone asks for it.
 - **FR-008**: All the behavior of F1–F10 and F12 MUST stay, except where each thing is on the screen.
+- **FR-009**: From the approved mock-up, some screens MUST also show amounts that the rules already give: how the salary is split (Plan), the balances after a move, quick amounts to save, and what each pocket got in this cycle. All of them come from `domain/`.
 
 ## Success Criteria _(mandatory)_
 
 - **SC-001**: Any of the four parts, and the new movement form, opens with one tap from the other three.
-- **SC-002**: Text has a contrast of at least 4.5:1 in both themes.
+- **SC-002**: Text has a contrast of at least 4.5:1 in both themes (3:1 for big text).
 - **SC-003**: The amounts on every screen are the same as before the change.
 
 ## Assumptions

@@ -30,7 +30,7 @@ The green block of the first screen (`FIXED.hero`) is the same in both themes. I
 
 ## Text
 
-Manrope, in four weights. `AppText` has the sizes: `figure`, `title`, `heading`, `section`, `strong`, `amount`, `body`, `label`, `detail`. Text grows with the phone's setting, up to double (the most that Android offers). The big ones stop at one and a half times, and an amount shrinks before it breaks in two lines.
+Manrope, in three weights. `AppText` has the sizes: `figure`, `title`, `heading`, `section`, `strong`, `amount`, `body`, `label`, `detail`. Text grows with the phone's setting, up to double (the most that Android offers). The big ones stop at one and a half times, and an amount shrinks before it breaks in two lines.
 
 ## Pieces
 
@@ -78,5 +78,5 @@ On Android the phone also gives a touch when something is saved, deleted or chos
 ## Access
 
 - Everything that can be tapped is at least 44 high, and has a role and a name for screen readers.
-- Text has a contrast of at least 4.5:1 in both themes; the edges of fields, 3:1.
+- Text has a contrast of at least 4.5:1 in both themes; big text and the edges of fields, 3:1.
 - Messages are read aloud when they appear.
