@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "CashMind",
+    "name": "CashMind v2",
     "slug": "cashmind-v2",
     "version": "1.0.0",
     "platforms": ["android", "ios"],
