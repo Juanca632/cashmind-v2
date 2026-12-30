@@ -69,6 +69,8 @@ export interface Pocket {
   type: PocketType;
   /** `null` = open. */
   closedAt: IsoDateTime | null;
+  /** R16: the day I expect to pay a budget. `null` without one, and in the other types. */
+  dueDate: IsoDate | null;
   createdAt: IsoDateTime;
 }
 

@@ -6,8 +6,8 @@ import { formatEuros } from '@/domain/money';
 import type { CycleSavings, PocketSummary } from '@/domain/savings';
 
 import { colors } from '../colors';
-import { PocketRow } from '../pockets/PocketRow';
 import { PrimaryButton, SecondaryButton } from '../shared/formControls';
+import { AmountRow } from '../shared/AmountRow';
 import { SummaryCard } from '../shared/SummaryCard';
 import { useFormAction } from '../shared/useFormAction';
 import { setSavingsDone, type SavingsData } from './savingsUseCases';
@@ -55,7 +55,14 @@ export function ClosedPockets({ closed }: { closed: PocketSummary[] }) {
 }
 
 function Row({ summary }: { summary: PocketSummary }) {
-  return <PocketRow summary={summary} onPress={() => openPocket(summary.pocket.id)} />;
+  const { pocket, balanceCents } = summary;
+  return (
+    <AmountRow
+      title={pocket.name}
+      amountCents={balanceCents}
+      onPress={() => openPocket(pocket.id)}
+    />
+  );
 }
 
 function CycleGoal({

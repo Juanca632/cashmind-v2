@@ -23,6 +23,7 @@ import { EARLIEST_DATE } from '@/domain/dates';
 import {
   duePayments,
   isReserve,
+  paidDates,
   paymentExpense,
   paymentMovements,
   settlePayments,
@@ -47,11 +48,6 @@ export function payDueFixedCosts(db: Db, date: IsoDate): Promise<number> {
     if (recorded > 0) await settle(db);
     return recorded;
   });
-}
-
-/** The due dates of a fixed cost that already have a payment, deleted ones included. */
-export function paidDates(payments: readonly FixedPayment[], fixedExpenseId: number): Set<IsoDate> {
-  return new Set(payments.filter((p) => p.fixedExpenseId === fixedExpenseId).map((p) => p.dueDate));
 }
 
 /** For use cases that already have a transaction. They call `settle` afterwards. */

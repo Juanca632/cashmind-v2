@@ -34,6 +34,7 @@ EXPO_PUBLIC_DATABASE_NAME=cashmind-check.db npx expo start --port 8082
 - **Never edit a migration that is on `main`.** To change the schema, append a new one with the next version number and a test.
 - Tables are `STRICT`, and `CHECK` constraints guard the allowed values (integer cents, kinds, categories, dates). The database rejects bad data even if a bug gets past the app.
 - Foreign keys are on. Deleting a salary deletes its cycle and the movements the cycle created (D2).
+- `pockets.due_date` is the optional date of a budget (R16); no other type can have one.
 - `fixed_payments` holds each automatic payment, unique by fixed cost and due date. Its movements are derived from it: only `settle` in `features/cycle/` writes them.
 
 ## Tests

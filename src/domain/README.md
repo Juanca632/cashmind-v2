@@ -1,6 +1,6 @@
 # domain/
 
-The money rules (R1–R28 in the MVP Plan) as **pure functions**: data in, result out.
+The money rules (R1–R29 in the MVP Plan) as **pure functions**: data in, result out.
 
 - Yes: `canSpend(...)`, `cycleGoal(...)`, `pace(...)`, amounts in integer cents.
 - No: React, Expo, SQLite, or imports from `data/` and `features/` (ESLint fails if you try).
@@ -24,6 +24,7 @@ See [docs/architecture.md](../../docs/architecture.md).
 | `movementList.ts`  | The rows of the list: payments and money set aside, grouped                              | R4, D3                                       |
 | `savings.ts`       | Savings pockets: limits of a change, totals, what is still to save, names                | R10, R11, R26, R27, D3                       |
 | `budgets.ts`       | Budgets: the most each one can hold, how its payment is split, what a correction changes | R16, R27, D1, D3                             |
+| `upcoming.ts`      | The payments of the next 14 days: fixed costs and budgets with a date                    | R16, R17, R29                                |
 | `home.ts`          | The first screen: its three numbers, its warnings, the pace and the rows of the cycle    | R1, R2, R6, R8, R11, R15, R20, R24           |
 | `start.ts`         | The first run: start date, opening balances, their total and effect                      | R1, R10, R18, R27, R28, D1, D3               |
 | `planRules.ts`     | What a fixed cost needs, the savings % as typed, the last salary                         | R17, R18, R22, R23                           |

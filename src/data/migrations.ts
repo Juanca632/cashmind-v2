@@ -130,6 +130,14 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE movements ADD COLUMN budget_id INTEGER REFERENCES pockets (id);
     `,
   },
+  {
+    // F10: the day I expect to pay a budget (R16, R29).
+    version: 4,
+    sql: `
+      ALTER TABLE pockets ADD COLUMN due_date TEXT
+        CHECK (due_date IS NULL OR (type = 'budget' AND due_date ${DATE}));
+    `,
+  },
 ];
 
 /** Applies the pending migrations in order, each in its own transaction. */

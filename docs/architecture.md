@@ -15,7 +15,7 @@ flowchart TB
     end
 
     subgraph R["🧠 src/domain/ — MONEY RULES"]
-        R1["Pure functions R1–R28: balance, can spend, savings goal, pending savings, pace…"]
+        R1["Pure functions R1–R29: balance, can spend, savings goal, pending savings, pace…"]
     end
 
     F -- "1. asks for data" --> D

@@ -3,9 +3,11 @@ import { StyleSheet, Text } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import { centsToInput, formatEuros, parseEuros } from '@/domain/money';
+import type { IsoDate } from '@/domain/types';
 
 import { colors } from '../colors';
-import { FormScreen, PrimaryButton, TextField } from '../shared/formControls';
+import { DateField, FormScreen, PrimaryButton, TextField } from '../shared/formControls';
+import { today, toLocalDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
 import { changeBudget, createBudget, type BudgetData, type BudgetProblem } from './budgetUseCases';
 
@@ -22,16 +24,17 @@ function amountError({ amount, maxCents }: BudgetProblem): string | undefined {
   return amount && `You can set aside up to ${formatEuros(maxCents)}.`;
 }
 
-/** R16: the name and the amount of a budget. */
+/** R16: the name, the amount and the date of a budget. */
 export function BudgetForm({ data, freeCents, onDone }: Props) {
   const db = useDb();
   const { busy, run } = useFormAction(onDone);
   const [name, setName] = useState(data?.budget.name ?? '');
   const [amount, setAmount] = useState(data ? centsToInput(data.amountCents) : '');
+  const [dueDate, setDueDate] = useState<IsoDate | null>(data?.budget.dueDate ?? null);
   const [problem, setProblem] = useState<BudgetProblem | null>(null);
 
   async function save(): Promise<boolean> {
-    const fields = { name, amountCents: parseEuros(amount) };
+    const fields = { name, amountCents: parseEuros(amount), dueDate };
     const found = data
       ? await changeBudget(db, data.budget.id, fields)
       : await createBudget(db, fields);
@@ -59,6 +62,14 @@ export function BudgetForm({ data, freeCents, onDone }: Props) {
         keyboardType="decimal-pad"
         placeholder="0.00"
         error={problem ? amountError(problem) : undefined}
+      />
+      <DateField
+        label="Date (optional)"
+        value={dueDate}
+        onChange={setDueDate}
+        onClear={() => setDueDate(null)}
+        minimumDate={toLocalDate(today())}
+        error={problem?.dueDate && 'Choose today or a later date.'}
       />
       <PrimaryButton title="Save" disabled={busy} onPress={() => run(save)} />
     </FormScreen>

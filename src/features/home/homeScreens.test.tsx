@@ -9,15 +9,18 @@ import { renderRouter } from 'expo-router/testing-library';
 import { Alert, StyleSheet, type AlertButton } from 'react-native';
 
 import RootLayout from '@/app/_layout';
+import BudgetRoute from '@/app/budgets/[id]/index';
 import Index from '@/app/index';
 import EditMovement from '@/app/movements/[id]';
 import AllMovements from '@/app/movements/index';
 import NewMovement from '@/app/movements/new';
 import EditPayment from '@/app/movements/payment/[id]';
+import EditFixedCost from '@/app/plan/fixed/[id]';
 import type { Db } from '@/data/db';
 import { insertFixedExpense } from '@/data/fixedExpenses';
 import { listPockets } from '@/data/pockets';
 
+import { createBudget } from '../budgets/budgetUseCases';
 import { colors } from '../colors';
 import { createStartedDb, setToday } from '../cycle/testing';
 import { recordMovement, type NewMovement as Input } from '../movements/movementUseCases';
@@ -82,6 +85,8 @@ const open = (initialUrl = '/') =>
       'movements/new': NewMovement,
       'movements/[id]': EditMovement,
       'movements/payment/[id]': EditPayment,
+      'plan/fixed/[id]': EditFixedCost,
+      'budgets/[id]/index': BudgetRoute,
     },
     { initialUrl },
   );
@@ -378,5 +383,95 @@ describe('the pace', () => {
     await canSpend();
     expect(screen.queryByTestId('pace-dot')).toBeNull();
     expect(screen.queryByRole('image')).toBeNull();
+  });
+});
+
+describe('upcoming payments (R29)', () => {
+  const seedCost = (name: string, amountCents: number, nextDate: string) =>
+    insertFixedExpense(mockDb, {
+      name,
+      amountCents,
+      frequency: 'monthly',
+      nextDate,
+      paymentDay: Number(nextDate.slice(8)),
+      category: 'housing',
+      active: true,
+    });
+  /** The rows of the section, from top to bottom. */
+  const rows = async () => {
+    await screen.findByText('You can spend');
+    return screen
+      .queryAllByRole('button', { name: /Jan|Today|Overdue/ })
+      .map((row) => row.props.accessibilityLabel ?? textOf(row));
+  };
+  const textOf = (row: ReturnType<typeof screen.getByRole>): string =>
+    row.children.map((child) => (typeof child === 'string' ? child : textOf(child))).join(' ');
+
+  beforeEach(async () => {
+    setToday('2026-12-30');
+    await record('salary', 200000, '2026-12-25');
+    await seedCost('Phone', 20000, '2027-01-12');
+    await seedCost('Rent', 70000, '2027-01-05');
+  });
+  const seedGift = () =>
+    createBudget(mockDb, { name: 'Birthday gift', amountCents: 6000, dueDate: '2027-01-03' });
+
+  it('US1, US2: the gift, the rent and the phone, without tapping', async () => {
+    await seedGift();
+    await createBudget(mockDb, { name: 'Some day', amountCents: 100, dueDate: null });
+    await open();
+    expect(await rows()).toEqual([
+      'Birthday gift 3 Jan 60 €',
+      'Rent 5 Jan 700 €',
+      'Phone 12 Jan 200 €',
+    ]);
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+  });
+
+  it('FR-005: the section does not appear without payments', async () => {
+    setToday('2026-12-20');
+    await open();
+    expect(await rows()).toEqual([]);
+    expect(screen.queryByText('Upcoming payments')).toBeNull();
+  });
+
+  it('FR-004: shows three, and all of them when I ask', async () => {
+    await seedGift();
+    await seedCost('Gym', 3000, '2027-01-13');
+    await open();
+    expect(await rows()).toHaveLength(3);
+    await press('Show all 4');
+    expect((await rows()).at(-1)).toBe('Gym 13 Jan 30 €');
+    await press('Show fewer');
+    expect(await rows()).toHaveLength(3);
+  });
+
+  it('US3: today, and then overdue with words and in red', async () => {
+    await seedGift();
+    setToday('2027-01-03');
+    await open();
+    expect((await rows())[0]).toBe('Birthday gift Today 60 €');
+    await screen.unmount();
+
+    setToday('2027-01-04');
+    await open();
+    expect((await rows())[0]).toBe('Birthday gift Overdue · 3 Jan 2027 60 €');
+    const { style } = screen.getByText('Overdue · 3 Jan 2027').props;
+    expect(StyleSheet.flatten(style).color).toBe(colors.danger);
+  });
+
+  it('FR-006: a payment opens its fixed cost or its budget', async () => {
+    await seedGift();
+    await open();
+    await press(/Rent/);
+    expect((await screen.findByLabelText('Name')).props.value).toBe('Rent');
+    await type('Amount', '710');
+    await press('Save');
+    // Back where it was opened, not in the plan.
+    expect(await screen.findByRole('button', { name: /Rent.*5 Jan.*710 €/ })).toBeTruthy();
+    expect(router.canGoBack()).toBe(false);
+    await press(/Birthday gift.*3 Jan/);
+    expect(await screen.findByRole('button', { name: 'Pay' })).toBeTruthy();
+    expect(screen.getByText(/^For 3 Jan 2027\./)).toBeTruthy();
   });
 });

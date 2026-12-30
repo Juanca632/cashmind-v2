@@ -54,34 +54,46 @@ export interface BudgetFields {
   name: string;
   /** `null` when the typed text is not a valid amount. */
   amountCents: number | null;
+  /** The day I expect to pay it: optional. */
+  dueDate: IsoDate | null;
 }
+
+/** What a budget has before the change. */
+export type CurrentBudget = Pick<BudgetPaymentDraft, 'amountCents'> & Pick<Pocket, 'dueDate'>;
+
+/** Before I create it, a budget has nothing. */
+export const NEW_BUDGET: CurrentBudget = { amountCents: 0, dueDate: null };
 
 /** One entry per wrong field. */
 export interface BudgetErrors {
   name?: 'required';
   /** `too_high`: more than `maxBudgetCents`. */
   amount?: 'invalid' | 'too_high';
+  dueDate?: 'past';
 }
 
 /**
  * R16: what is wrong with a budget, or `null` when it can be saved.
  * - The name cannot be empty or only spaces. Two budgets can have the same one.
  * - The amount must be a whole number of cents greater than 0, up to `maxBudgetCents`.
+ * - The date must be today or later, unless it is the one that the budget already has.
  */
 export function checkBudget(
   fields: BudgetFields,
   freeCents: number,
-  currentCents: number,
+  current: CurrentBudget,
+  today: IsoDate,
 ): BudgetErrors | null {
-  const { name, amountCents } = fields;
+  const { name, amountCents, dueDate } = fields;
   const errors: BudgetErrors = {};
   if (name.trim() === '') errors.name = 'required';
   if (amountCents === null || !Number.isSafeInteger(amountCents) || amountCents <= 0) {
     errors.amount = 'invalid';
-  } else if (amountCents > maxBudgetCents(freeCents, currentCents)) {
+  } else if (amountCents > maxBudgetCents(freeCents, current.amountCents)) {
     errors.amount = 'too_high';
   }
-  return errors.name || errors.amount ? errors : null;
+  if (dueDate !== null && dueDate < today && dueDate !== current.dueDate) errors.dueDate = 'past';
+  return errors.name || errors.amount || errors.dueDate ? errors : null;
 }
 
 /** R16, D3: the transfer from the free balance that sets the money aside. No note, no links. */

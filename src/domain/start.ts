@@ -73,7 +73,7 @@ export function validateOpenings(
         const problem = checkPocketName(name, taken);
         if (problem) wrong.name = problem;
         // The next new pockets cannot repeat this name.
-        taken.push({ id: -1, name, type: 'savings', closedAt: null, createdAt: '' });
+        taken.push({ id: -1, name, type: 'savings', closedAt: null, dueDate: null, createdAt: '' });
       }
       if (!isOpeningAmount(amountCents)) wrong.amount = 'invalid';
       return wrong;
