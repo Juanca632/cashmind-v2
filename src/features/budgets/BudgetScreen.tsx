@@ -16,6 +16,7 @@ import {
   SecondaryButton,
 } from '../shared/formControls';
 import { SummaryCard } from '../shared/SummaryCard';
+import { formatDate } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
 import { cancelBudget, loadBudget, type BudgetData } from './budgetUseCases';
 
@@ -58,7 +59,11 @@ function Budget({ data, onCancelled }: { data: BudgetData; onCancelled: () => vo
       <SummaryCard
         title={budget.name}
         amountCents={amountCents}
-        detail="Set aside until you pay it or cancel it"
+        detail={
+          budget.dueDate
+            ? `For ${formatDate(budget.dueDate)}. Set aside until you pay it or cancel it`
+            : 'Set aside until you pay it or cancel it'
+        }
       />
       <PrimaryButton
         title="Pay"

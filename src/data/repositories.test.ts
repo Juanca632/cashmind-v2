@@ -30,6 +30,7 @@ import {
   insertPocket,
   listPockets,
   renamePocket,
+  setPocketDueDate,
   reopenPocket,
 } from './pockets';
 import { deleteEverything } from './reset';
@@ -131,6 +132,19 @@ describe('pockets', () => {
     await reopenPocket(db, travel.id);
     expect(await getPocket(db, travel.id)).toEqual(travel);
     expect(await getPocket(db, 999)).toBeNull();
+  });
+
+  it('R16: gives a budget a date, and removes it; no other pocket can have one', async () => {
+    const gift = await insertPocket(db, { name: 'Gift', type: 'budget', createdAt: NOW });
+    expect(gift.dueDate).toBeNull();
+    await setPocketDueDate(db, gift.id, '2027-01-03');
+    expect(await getPocket(db, gift.id)).toEqual({ ...gift, dueDate: '2027-01-03' });
+    await setPocketDueDate(db, gift.id, null);
+    expect(await getPocket(db, gift.id)).toEqual(gift);
+    await expect(setPocketDueDate(db, gift.id, '3 Jan')).rejects.toThrow(/CHECK/);
+
+    const travel = await insertPocket(db, { name: 'Travel', type: 'savings', createdAt: NOW });
+    await expect(setPocketDueDate(db, travel.id, '2027-01-03')).rejects.toThrow(/CHECK/);
   });
 
   it('creates, renames and closes a pocket', async () => {

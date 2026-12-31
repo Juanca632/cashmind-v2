@@ -1,10 +1,12 @@
-import type { IsoDateTime, Pocket } from '@/domain/types';
+import type { IsoDate, IsoDateTime, Pocket } from '@/domain/types';
 
 import type { Db } from './db';
 
 export type PocketInput = Pick<Pocket, 'name' | 'type' | 'createdAt'>;
 
-const SELECT = 'SELECT id, name, type, closed_at AS closedAt, created_at AS createdAt FROM pockets';
+const SELECT = `
+  SELECT id, name, type, closed_at AS closedAt, due_date AS dueDate, created_at AS createdAt
+  FROM pockets`;
 
 export async function insertPocket(db: Db, pocket: PocketInput): Promise<Pocket> {
   const { lastInsertRowId } = await db.runAsync(
@@ -34,6 +36,11 @@ export async function getFixedPocket(db: Db): Promise<Pocket> {
 
 export async function renamePocket(db: Db, id: number, name: string): Promise<void> {
   await db.runAsync('UPDATE pockets SET name = ? WHERE id = ?', name, id);
+}
+
+/** R16: only a budget can have a date; `null` removes it. */
+export async function setPocketDueDate(db: Db, id: number, dueDate: IsoDate | null): Promise<void> {
+  await db.runAsync('UPDATE pockets SET due_date = ? WHERE id = ?', dueDate, id);
 }
 
 export async function closePocket(db: Db, id: number, closedAt: IsoDateTime): Promise<void> {

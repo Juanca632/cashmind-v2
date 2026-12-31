@@ -150,6 +150,22 @@ describe('migration 1: seed data', () => {
   });
 });
 
+describe('migration 4: the date of a budget (R16)', () => {
+  it('keeps the pockets that already existed, without a date', async () => {
+    const db = createNodeDb();
+    await migrate(db, MIGRATIONS.slice(0, 3));
+    await db.runAsync(
+      "INSERT INTO pockets (name, type, created_at) VALUES ('Gift', 'budget', '2026-12-27T10:00:00.000Z')",
+    );
+    await migrate(db);
+
+    expect(await db.getAllAsync('SELECT name, due_date FROM pockets')).toEqual([
+      { name: 'Fixed costs', due_date: null },
+      { name: 'Gift', due_date: null },
+    ]);
+  });
+});
+
 describe('migration 1: constraints', () => {
   it('accepts a valid expense', async () => {
     const db = await createMigratedDb();

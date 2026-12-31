@@ -10,6 +10,7 @@ import {
   budgetsSummary,
   checkBudget,
   maxBudgetCents,
+  NEW_BUDGET,
   setAsideCents,
   setAsideDraft,
   type BudgetPayment,
@@ -19,6 +20,7 @@ import type { IsoDate, Movement, MovementDraft, Pocket, PocketType } from './typ
 
 // Base example of docs/business-rules.md: salary 2 000 €, savings 20 %, fixed costs 900 €.
 const START = '2026-12-04';
+const TODAY = '2026-12-30';
 const FIXED = 1;
 const LIVRET = 2;
 const GIFT = 3;
@@ -61,6 +63,7 @@ function pocket(id: number, type: PocketType, over: Partial<Pocket> = {}): Pocke
     name: `Pocket ${id}`,
     type,
     closedAt: null,
+    dueDate: null,
     createdAt: '2026-12-05T10:00:00.000Z',
     ...over,
   };
@@ -157,7 +160,9 @@ describe('setAsideDraft', () => {
   });
 
   it('R16: a budget of 900 €, more than "can spend": can spend −200 €', () => {
-    expect(checkBudget({ name: 'Trip', amountCents: 90000 }, 110000, 0)).toBeNull();
+    expect(
+      checkBudget({ name: 'Trip', amountCents: 90000, dueDate: null }, 110000, NEW_BUDGET, TODAY),
+    ).toBeNull();
     expect(spendable(withGift(90000))).toBe(-20000);
   });
 });
@@ -182,9 +187,49 @@ describe('maxBudgetCents', () => {
   });
 });
 
+describe('checkBudget: the date', () => {
+  const check = (dueDate: string | null, before: string | null = null) =>
+    checkBudget(
+      { name: 'Birthday gift', amountCents: 6000, dueDate },
+      110000,
+      { amountCents: 6000, dueDate: before },
+      TODAY,
+    );
+
+  it('R16: on 30 Dec, 3 Jan can be saved and 29 Dec cannot', () => {
+    expect(check('2027-01-03')).toBeNull();
+    expect(check('2026-12-29')).toEqual({ dueDate: 'past' });
+  });
+
+  it('R16: today can be saved, and so can a budget without a date', () => {
+    expect(check(TODAY)).toBeNull();
+    expect(check(null)).toBeNull();
+    expect(check(null, '2026-12-20')).toBeNull();
+  });
+
+  it('R16: a budget keeps a date that has passed, but cannot get another one', () => {
+    expect(check('2026-12-20', '2026-12-20')).toBeNull();
+    expect(check('2026-12-21', '2026-12-20')).toEqual({ dueDate: 'past' });
+  });
+
+  it('says everything that is wrong at once', () => {
+    const fields = { name: ' ', amountCents: null, dueDate: '2026-12-29' };
+    expect(checkBudget(fields, 110000, NEW_BUDGET, TODAY)).toEqual({
+      name: 'required',
+      amount: 'invalid',
+      dueDate: 'past',
+    });
+  });
+});
+
 describe('checkBudget', () => {
   const check = (amountCents: number | null, free = 110000, current = 0, name = 'Birthday gift') =>
-    checkBudget({ name, amountCents }, free, current);
+    checkBudget(
+      { name, amountCents, dueDate: null },
+      free,
+      { amountCents: current, dueDate: null },
+      TODAY,
+    );
 
   it('R16: "Birthday gift 60 €" can be saved', () => {
     expect(check(6000)).toBeNull();
@@ -631,7 +676,12 @@ describe('R9: random lives of budgets', () => {
         if (action === 0 && free > 0) {
           const id = nextPocketId++;
           const cents = int(1, free);
-          const errors = checkBudget({ name: 'B', amountCents: cents }, free, 0);
+          const errors = checkBudget(
+            { name: 'B', amountCents: cents, dueDate: null },
+            free,
+            NEW_BUDGET,
+            TODAY,
+          );
           expect({ seed, errors }).toEqual({ seed, errors: null });
           movements.push(record(setAsideDraft(id, cents, date())));
           budgets.push({ pocket: pocket(id, 'budget'), heldCents: cents, payment: null });

@@ -9,6 +9,8 @@ Screens and components, one folder per feature (e.g. `movements/`, `plan/`, `sav
 - `pockets/` is the screen with everything I set aside myself: the savings pockets (`savings/`) and the budgets (`budgets/`).
 - The payment of a budget is stored only as its movements, with `budgetId`. `budgets/budgetUseCases.ts` is the only place that writes them, and correcting a payment writes them again. `movementUseCases.ts` refuses to change them one by one.
 - `home/` is the first screen. It shares the rows of `movements/MovementRows.tsx` with the full list, and gets every number and warning from `homeSummary` (in `domain/`). `home/Pace.tsx` draws the pace: the status, the sentence and the points of the chart, from 0 to 1, come from `domain/pace.ts`.
+- `home/Upcoming.tsx` lists the upcoming payments (R29). What is in it, its order and what is overdue come from `domain/upcoming.ts`, which asks `duePayments`, the same function that pays the fixed costs.
+- A screen that more than one list opens closes with `router.back()`, not `dismissTo`: `dismissTo` a screen that is not open leaves the old ones behind.
 - `spending/` is the spending by category. The order, the total and the length of each bar come from `cycleSpending` (in `domain/`).
 - `lock/` is the app lock (R25). `AppLock` is around the whole app, and `phoneUnlock.ts` is the only file that uses `expo-local-authentication`. `settings/` has the switch.
 - `start/` is the first run. `StartProvider` reads the start date before anything shows, and `src/app/_layout.tsx` keeps every other route closed until there is one. Opening balances are only changed there: the movement forms refuse them.

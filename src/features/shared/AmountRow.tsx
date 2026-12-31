@@ -1,23 +1,30 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatEuros } from '@/domain/money';
-import type { PocketSummary } from '@/domain/savings';
 
 import { colors } from '../colors';
 
 interface Props {
-  summary: PocketSummary;
+  title: string;
+  amountCents: number;
+  /** A line under the title. */
+  detail?: string;
+  /** The detail is something that I should not miss. */
+  urgent?: boolean;
   onPress: () => void;
 }
 
-/** A pocket in a list: its name and what it holds. */
-export function PocketRow({ summary: { pocket, balanceCents }, onPress }: Props) {
+/** Something with an amount in a list, such as a pocket. It opens its screen. */
+export function AmountRow({ title, amountCents, detail, urgent, onPress }: Props) {
   return (
     <Pressable accessibilityRole="button" style={styles.row} onPress={onPress}>
-      <Text style={styles.name}>{pocket.name}</Text>
+      <View style={styles.text}>
+        <Text style={styles.title}>{title}</Text>
+        {detail ? <Text style={[styles.detail, urgent && styles.urgent]}>{detail}</Text> : null}
+      </View>
       {/* It shrinks instead of breaking in the middle of a number. */}
       <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
-        {formatEuros(balanceCents)}
+        {formatEuros(amountCents)}
       </Text>
     </Pressable>
   );
@@ -35,14 +42,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  name: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: '50%',
-    minWidth: '50%',
-    fontSize: 16,
-    color: colors.text,
-  },
+  text: { flexGrow: 1, flexShrink: 1, flexBasis: '50%', minWidth: '50%', gap: 2 },
+  title: { fontSize: 16, color: colors.text },
+  detail: { fontSize: 14, color: colors.textMuted },
+  urgent: { fontWeight: '600', color: colors.danger },
   amount: {
     marginLeft: 'auto',
     maxWidth: '100%',

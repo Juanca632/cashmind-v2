@@ -30,12 +30,13 @@ import {
   isReserve,
   paymentDayFor,
   unusedReserves,
+  paidDates,
 } from '@/domain/fixedPayments';
 import { currentCycle } from '@/domain/movementRules';
 import { lastSalary, parsePercent, validateFixedCost } from '@/domain/planRules';
 import type { FixedExpense, IsoDate } from '@/domain/types';
 
-import { paidDates, payDueInTransaction, settle } from '../cycle/cycleUseCases';
+import { payDueInTransaction, settle } from '../cycle/cycleUseCases';
 import { balanceStart } from '../movements/movementUseCases';
 import { today } from '../shared/today';
 

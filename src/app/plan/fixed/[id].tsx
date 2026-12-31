@@ -2,8 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { EditFixedCostScreen } from '@/features/plan/EditFixedCostScreen';
 
-/** Unlike `router.back()`, it also works when the form is the first screen. */
-const closeForm = () => router.dismissTo('/plan');
+/** Back to the plan or to the first screen, whichever opened it. */
+const closeForm = () => (router.canGoBack() ? router.back() : router.replace('/plan'));
 
 export default function EditFixedCost() {
   const { id } = useLocalSearchParams<'/plan/fixed/[id]'>();

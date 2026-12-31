@@ -18,6 +18,7 @@ import {
 } from '../movements/movementUseCases';
 import { addFixedCost, saveSavingsPercent } from '../plan/planUseCases';
 import { closeSavingsPocket, createPocket, loadPocket } from '../savings/savingsUseCases';
+import { today } from '../shared/today';
 import {
   cancelBudget,
   changeBudget,
@@ -58,7 +59,7 @@ const pay = (amountCents: number, date = TODAY) =>
   ({ amountCents, date, category: 'leisure', note: null }) as const;
 
 async function budget(amountCents = 6000, name = 'Birthday gift'): Promise<number> {
-  expect(await createBudget(db, { name, amountCents })).toBeNull();
+  expect(await createBudget(db, { name, amountCents, dueDate: null })).toBeNull();
   return (await listPockets(db)).at(-1)!.id;
 }
 
@@ -99,11 +100,11 @@ describe('setting money aside', () => {
 
   it('FR-005: 1,200 € with 1,100 € free is not saved, and says how much is free', async () => {
     const before = await snapshot();
-    expect(await createBudget(db, { name: 'Trip', amountCents: 120000 })).toEqual({
+    expect(await createBudget(db, { name: 'Trip', amountCents: 120000, dueDate: null })).toEqual({
       amount: 'too_high',
       maxCents: 110000,
     });
-    expect(await createBudget(db, { name: ' ', amountCents: null })).toMatchObject({
+    expect(await createBudget(db, { name: ' ', amountCents: null, dueDate: null })).toMatchObject({
       name: 'required',
       amount: 'invalid',
     });
@@ -124,10 +125,12 @@ describe('setting money aside', () => {
 
   it('works before the first salary, with the money that is free', async () => {
     db = await createStartedDb();
-    expect(await createBudget(db, { name: 'Gift', amountCents: 100 })).toMatchObject({
-      amount: 'too_high',
-      maxCents: 0,
-    });
+    expect(await createBudget(db, { name: 'Gift', amountCents: 100, dueDate: null })).toMatchObject(
+      {
+        amount: 'too_high',
+        maxCents: 0,
+      },
+    );
     await recordMovement(db, {
       kind: 'other_income',
       amountCents: 5000,
@@ -150,7 +153,9 @@ describe('setting money aside', () => {
   it('saves nothing when the date of the phone is before the start date', async () => {
     const before = await snapshot();
     setToday('2026-10-01');
-    await expect(createBudget(db, { name: 'Gift', amountCents: 100 })).rejects.toThrow(/date/);
+    await expect(
+      createBudget(db, { name: 'Gift', amountCents: 100, dueDate: null }),
+    ).rejects.toThrow(/date/);
     expect(await snapshot()).toEqual(before);
   });
 });
@@ -228,7 +233,9 @@ describe('paying', () => {
     for (const id of [paid, cancelled]) {
       await expect(payBudget(db, id, pay(6000))).rejects.toThrow(/not open/);
       await expect(cancelBudget(db, id)).rejects.toThrow(/not open/);
-      await expect(changeBudget(db, id, { name: 'X', amountCents: 1 })).rejects.toThrow(/not open/);
+      await expect(
+        changeBudget(db, id, { name: 'X', amountCents: 1, dueDate: null }),
+      ).rejects.toThrow(/not open/);
     }
     expect(await snapshot()).toEqual(before);
   });
@@ -240,7 +247,7 @@ describe('changing my plans', () => {
     [5000, 65000],
   ])('R16: from 60 € to %i cents, can spend is %i', async (amountCents, expected) => {
     const id = await budget();
-    expect(await changeBudget(db, id, { name: 'Gift', amountCents })).toBeNull();
+    expect(await changeBudget(db, id, { name: 'Gift', amountCents, dueDate: null })).toBeNull();
     expect(await canSpend()).toBe(expected);
     expect(await loadBudget(db, id)).toMatchObject({ amountCents, budget: { name: 'Gift' } });
     // One row, with the new amount.
@@ -250,14 +257,17 @@ describe('changing my plans', () => {
   it('FR-004: a new name changes no amount', async () => {
     const id = await budget();
     const before = await storedMoney(db);
-    expect(await changeBudget(db, id, { name: ' Concert ', amountCents: 6000 })).toBeNull();
+    expect(
+      await changeBudget(db, id, { name: ' Concert ', amountCents: 6000, dueDate: null }),
+    ).toBeNull();
     expect((await loadBudget(db, id))!.budget.name).toBe('Concert');
     expect(await storedMoney(db)).toEqual(before);
   });
 
   it('FR-005: raising it takes up to the free balance, counting what it already holds', async () => {
     const id = await budget();
-    const raise = (amountCents: number) => changeBudget(db, id, { name: 'Gift', amountCents });
+    const raise = (amountCents: number) =>
+      changeBudget(db, id, { name: 'Gift', amountCents, dueDate: null });
     expect(await raise(110001)).toEqual({ amount: 'too_high', maxCents: 110000 });
     expect((await loadBudget(db, id))!.budget.name).toBe('Birthday gift');
     expect(await raise(110000)).toBeNull();
@@ -267,11 +277,13 @@ describe('changing my plans', () => {
   it('with the free balance below 0, I can still rename it or lower it, not raise it', async () => {
     const id = await budget();
     await recordMovement(db, { kind: 'expense', ...pay(150000) });
-    expect(await changeBudget(db, id, { name: 'A', amountCents: 6000 })).toBeNull();
-    expect(await changeBudget(db, id, { name: 'A', amountCents: 6001 })).toMatchObject({
+    expect(await changeBudget(db, id, { name: 'A', amountCents: 6000, dueDate: null })).toBeNull();
+    expect(
+      await changeBudget(db, id, { name: 'A', amountCents: 6001, dueDate: null }),
+    ).toMatchObject({
       maxCents: 6000,
     });
-    expect(await changeBudget(db, id, { name: 'A', amountCents: 5000 })).toBeNull();
+    expect(await changeBudget(db, id, { name: 'A', amountCents: 5000, dueDate: null })).toBeNull();
   });
 
   it('FR-006: cancelling sends everything back, dated today', async () => {
@@ -420,7 +432,7 @@ describe('any sequence', () => {
         const open = chosen && (await loadBudget(db, chosen.id));
         const payment = chosen && (await loadBudgetPayment(db, chosen.id));
         const amountCents = 1 + random(9000);
-        const fields = { name: 'B', amountCents };
+        const fields = { name: 'B', amountCents, dueDate: random(2) ? today() : null };
 
         const action = random(6);
         if (step === 0 || action === 0) await salary(date);
@@ -450,5 +462,67 @@ describe('any sequence', () => {
       }
     }
     for (const kind of ['2open', '3open', '4open', '2paid', '4paid']) expect(done).toContain(kind);
+  });
+});
+
+describe('the date of a budget', () => {
+  const gift = (dueDate: IsoDate | null, name = 'Gift') => ({ name, amountCents: 6000, dueDate });
+  const dateOf = async (id: number) => (await loadBudget(db, id))!.budget.dueDate;
+
+  it('FR-009, SC-004: is added, changed and removed without moving any money', async () => {
+    const id = await budget();
+    const movements = await listMovements(db);
+    expect(await dateOf(id)).toBeNull();
+
+    for (const dueDate of ['2026-12-20', TODAY, null]) {
+      expect(await changeBudget(db, id, gift(dueDate))).toBeNull();
+      expect(await dateOf(id)).toBe(dueDate);
+    }
+    expect(await listMovements(db)).toEqual(movements);
+    expect(await canSpend()).toBe(64000);
+  });
+
+  it('FR-010: a past date saves nothing, unless the budget already had it', async () => {
+    const before = await snapshot();
+    expect(await createBudget(db, gift('2026-12-09'))).toMatchObject({ dueDate: 'past' });
+    expect(await snapshot()).toEqual(before);
+
+    expect(await createBudget(db, gift('2026-12-11'))).toBeNull();
+    const { id } = (await listPockets(db)).at(-1)!;
+    setToday('2026-12-15');
+    expect(await changeBudget(db, id, gift('2026-12-12'))).toMatchObject({ dueDate: 'past' });
+    expect(await changeBudget(db, id, gift('2026-12-11', 'Book'))).toBeNull();
+    expect((await loadBudget(db, id))!.budget).toMatchObject({
+      name: 'Book',
+      dueDate: '2026-12-11',
+    });
+  });
+
+  it('FR-007: an overdue budget also leaves the list when I pay it, cancel it or move its date', async () => {
+    const names = async () => (await loadHome(db)).upcoming.map((p) => [p.name, p.status]);
+    const ids: number[] = [];
+    for (const name of ['A', 'B', 'C']) {
+      await createBudget(db, gift('2026-12-11', name));
+      ids.push((await listPockets(db)).at(-1)!.id);
+    }
+    setToday('2026-12-13');
+    expect(await names()).toEqual(['A', 'B', 'C'].map((name) => [name, 'overdue']));
+    await payBudget(db, ids[0], pay(6000));
+    await cancelBudget(db, ids[1]);
+    expect(await changeBudget(db, ids[2], gift('2026-12-20', 'C'))).toBeNull();
+    expect(await names()).toEqual([['C', 'upcoming']]);
+  });
+
+  it('R29: leaves the upcoming payments when it is paid or cancelled, and comes back', async () => {
+    const upcoming = async () => (await loadHome(db)).upcoming.map(({ name }) => name);
+    await createBudget(db, gift('2026-12-12'));
+    const { id } = (await listPockets(db)).at(-1)!;
+    expect(await upcoming()).toEqual(['Gift']);
+    await payBudget(db, id, pay(6000));
+    expect(await upcoming()).toEqual([]);
+    await removeBudgetPayment(db, id);
+    expect(await upcoming()).toEqual(['Gift']);
+    await cancelBudget(db, id);
+    expect(await upcoming()).toEqual([]);
   });
 });

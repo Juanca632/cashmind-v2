@@ -12,6 +12,7 @@ import {
   listPockets,
   renamePocket,
   reopenPocket,
+  setPocketDueDate,
 } from '@/data/pockets';
 import { inTransaction } from '@/data/transaction';
 import { freeBalance, pocketBalance } from '@/domain/balances';
@@ -22,6 +23,7 @@ import {
   budgetsSummary,
   checkBudget,
   maxBudgetCents,
+  NEW_BUDGET,
   setAsideCents,
   setAsideDraft,
   type BudgetErrors,
@@ -29,6 +31,7 @@ import {
   type BudgetPayment,
   type BudgetPaymentDraft,
   type BudgetsSummary,
+  type CurrentBudget,
 } from '@/domain/budgets';
 import { isInPreviousCycle } from '@/domain/movementRules';
 import { closingMove } from '@/domain/savings';
@@ -84,24 +87,24 @@ export async function loadFreeBalance(db: Db): Promise<{ freeCents: number }> {
   return { freeCents: freeBalance(await listMovements(db), await balanceStart(db)) };
 }
 
-/** `currentCents` is what the budget holds now, 0 for a new one. */
 async function findProblem(
   db: Db,
   fields: BudgetFields,
-  currentCents: number,
+  current: CurrentBudget,
 ): Promise<BudgetProblem | null> {
   const { freeCents } = await loadFreeBalance(db);
-  const errors = checkBudget(fields, freeCents, currentCents);
-  return errors && { ...errors, maxCents: maxBudgetCents(freeCents, currentCents) };
+  const errors = checkBudget(fields, freeCents, current, today());
+  return errors && { ...errors, maxCents: maxBudgetCents(freeCents, current.amountCents) };
 }
 
 /** Sets the money aside, or returns what is wrong (FR-001, FR-005). */
 export function createBudget(db: Db, fields: BudgetFields): Promise<BudgetProblem | null> {
   return inTransaction(db, async () => {
-    const problem = await findProblem(db, fields, 0);
+    const problem = await findProblem(db, fields, NEW_BUDGET);
     if (problem) return problem;
     const createdAt = new Date().toISOString();
     const { id } = await insertPocket(db, { name: fields.name.trim(), type: 'budget', createdAt });
+    await setPocketDueDate(db, id, fields.dueDate);
     const draft = setAsideDraft(id, fields.amountCents!, today());
     // With the phone's date before the start date, the money would not count.
     await assertValid(db, draft);
@@ -110,17 +113,18 @@ export function createBudget(db: Db, fields: BudgetFields): Promise<BudgetProble
   });
 }
 
-/** Changes the name and the amount of an open budget, or returns what is wrong (FR-004). */
+/** Changes the name, the amount and the date of an open budget, or returns what is wrong (FR-004). */
 export function changeBudget(
   db: Db,
   id: number,
   fields: BudgetFields,
 ): Promise<BudgetProblem | null> {
   return inTransaction(db, async () => {
-    const { amountCents: currentCents } = await requireBudget(db, id);
-    const problem = await findProblem(db, fields, currentCents);
+    const { budget, amountCents } = await requireBudget(db, id);
+    const problem = await findProblem(db, fields, { amountCents, dueDate: budget.dueDate });
     if (problem) return problem;
     await renamePocket(db, id, fields.name.trim());
+    await setPocketDueDate(db, id, fields.dueDate);
     const setAside = (await listMovements(db)).find((m) => m.toPocketId === id)!;
     await updateMovement(db, setAside.id, { ...setAside, amountCents: fields.amountCents! });
     return null;

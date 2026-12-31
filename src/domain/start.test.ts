@@ -79,6 +79,7 @@ function pocket(
     name,
     type: opts.type ?? 'savings',
     closedAt: opts.closed ? '2026-12-01T10:00:00.000Z' : null,
+    dueDate: null,
     createdAt: '2026-11-01T10:00:00.000Z',
   };
 }

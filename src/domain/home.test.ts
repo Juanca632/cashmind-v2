@@ -17,7 +17,7 @@ const TRAVEL = 3;
 const GIFT = 4;
 
 function pocket(id: number, type: PocketType, name: string): Pocket {
-  return { id, name, type, closedAt: null, createdAt: '2026-12-04T10:00:00.000Z' };
+  return { id, name, type, closedAt: null, dueDate: null, createdAt: '2026-12-04T10:00:00.000Z' };
 }
 
 const POCKETS: Pocket[] = [

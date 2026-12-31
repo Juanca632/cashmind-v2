@@ -25,7 +25,15 @@ const TRAVEL = 4;
 const RAINY = 5;
 
 function pocket(id: number, name: string, type: PocketType, extra: Partial<Pocket> = {}): Pocket {
-  return { id, name, type, closedAt: null, createdAt: '2026-12-04T10:00:00.000Z', ...extra };
+  return {
+    id,
+    name,
+    type,
+    closedAt: null,
+    dueDate: null,
+    createdAt: '2026-12-04T10:00:00.000Z',
+    ...extra,
+  };
 }
 
 const CLOSED_AT = '2026-12-12T10:00:00.000Z';
@@ -953,6 +961,7 @@ it('R26: an expense can be paid from the open savings pockets, and from the one 
     name: `Pocket ${id}`,
     type,
     closedAt,
+    dueDate: null,
     createdAt: '2026-12-01T10:00:00.000Z',
   });
   const closedAt = '2026-12-05T10:00:00.000Z';

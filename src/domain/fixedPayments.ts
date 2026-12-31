@@ -38,6 +38,11 @@ export function paymentDayFor(
     : Number(chosen.nextDate.slice(8));
 }
 
+/** The due dates of a fixed cost that already have a payment, deleted ones included. */
+export function paidDates(payments: readonly FixedPayment[], fixedExpenseId: number): Set<IsoDate> {
+  return new Set(payments.filter((p) => p.fixedExpenseId === fixedExpenseId).map((p) => p.dueDate));
+}
+
 export interface DuePayments {
   /** Every date due up to today and not paid yet, today included, oldest first. */
   dates: IsoDate[];

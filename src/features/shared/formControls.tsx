@@ -69,6 +69,8 @@ interface DateFieldProps {
   /** `null` until a date is chosen. */
   value: IsoDate | null;
   onChange: (date: IsoDate) => void;
+  /** For an optional date: shows a button that removes it. */
+  onClear?: () => void;
   minimumDate?: Date;
   maximumDate?: Date;
   error?: string;
@@ -82,12 +84,15 @@ export function DateField({
   label,
   value,
   onChange,
+  onClear,
   minimumDate,
   maximumDate,
   error,
 }: DateFieldProps) {
   const [picking, setPicking] = useState(false);
   const text = value ? formatDate(value) : 'Choose a date';
+  // A date that was right when I chose it can be before the first one that can be chosen now.
+  const selected = value && !(minimumDate && toLocalDate(value) < minimumDate) ? value : null;
   /** Where the calendar opens without a date: today, or the closest day that can be chosen. */
   const initial = () => {
     const now = new Date();
@@ -97,6 +102,8 @@ export function DateField({
 
   function toggle() {
     // iOS marks a day and says nothing if I tap it, so opening the calendar already chooses it.
+    // Not for a date that has passed: it is kept until I choose another one. To change it to the
+    // marked day on iOS, it has to be removed first.
     if (Platform.OS === 'ios' && !value) onChange(toIsoDate(initial()));
     setPicking((open) => !open);
   }
@@ -112,6 +119,18 @@ export function DateField({
       >
         <Text style={[styles.inputText, !value && styles.placeholder]}>{text}</Text>
       </Pressable>
+      {onClear && value ? (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.clear}
+          onPress={() => {
+            setPicking(false);
+            onClear();
+          }}
+        >
+          <Text style={styles.clearText}>Remove date</Text>
+        </Pressable>
+      ) : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
       {picking ? (
         <DateTimePicker
@@ -119,7 +138,7 @@ export function DateField({
           presentation="dialog"
           display={Platform.OS === 'ios' ? 'inline' : 'default'}
           themeVariant="light"
-          value={value ? toLocalDate(value) : initial()}
+          value={selected ? toLocalDate(selected) : initial()}
           minimumDate={minimumDate}
           maximumDate={maximumDate}
           onValueChange={(_event, picked) => {
@@ -251,6 +270,8 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   inputText: { fontSize: 16, color: colors.text },
+  clear: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+  clearText: { fontSize: 16, fontWeight: '600', color: colors.primary },
   placeholder: { color: colors.textMuted },
   locked: { color: colors.textMuted, backgroundColor: colors.surface },
   large: { fontSize: 28, fontWeight: '600' },

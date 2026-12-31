@@ -16,10 +16,12 @@ import { useFormAction } from '../shared/useFormAction';
 import { useOpenPlanAfterSetup } from '../start/StartProvider';
 import { loadHome, type HomeData } from './homeUseCases';
 import { PaceChartView, PaceSummary } from './Pace';
+import { Upcoming } from './Upcoming';
 import { MAX_TEXT_SCALE } from '../shared/textScale';
 
 /**
- * R15, R20: what I can spend, the pace, the balance, what is still to save, and the movements of this cycle.
+ * R15, R20, R29: what I can spend, the pace, the balance, what is still to save, the upcoming
+ * payments and the movements of this cycle.
  * Screens open with `navigate`, not `push`, so that a double tap does not open two.
  */
 export function HomeScreen() {
@@ -107,6 +109,7 @@ function Summary({ data, onDone }: { data: HomeData; onDone: () => Promise<unkno
         <LinkButton title="Spending" onPress={() => router.navigate('/spending')} />
         <LinkButton title="All movements" onPress={() => router.navigate('/movements')} />
       </View>
+      <Upcoming payments={data.upcoming} />
     </>
   );
 }

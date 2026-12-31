@@ -4,9 +4,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { BudgetsSummary } from '@/domain/budgets';
 
 import { colors } from '../colors';
-import { PocketRow } from '../pockets/PocketRow';
+import { AmountRow } from '../shared/AmountRow';
 import { PrimaryButton } from '../shared/formControls';
 import { SummaryCard } from '../shared/SummaryCard';
+import { formatDate } from '../shared/today';
 
 /** R16: the open budgets and their total. */
 export function BudgetsSection({ data }: { data: BudgetsSummary }) {
@@ -20,14 +21,16 @@ export function BudgetsSection({ data }: { data: BudgetsSummary }) {
             No budgets. Create one to set money aside for a payment.
           </Text>
         ) : (
-          data.open.map((summary) => (
-            <PocketRow
-              key={summary.pocket.id}
-              summary={summary}
+          data.open.map(({ pocket, balanceCents }) => (
+            <AmountRow
+              key={pocket.id}
+              title={pocket.name}
+              amountCents={balanceCents}
+              detail={pocket.dueDate ? `For ${formatDate(pocket.dueDate)}` : undefined}
               onPress={() =>
                 router.navigate({
                   pathname: '/budgets/[id]',
-                  params: { id: String(summary.pocket.id) },
+                  params: { id: String(pocket.id) },
                 })
               }
             />
