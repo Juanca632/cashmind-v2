@@ -123,11 +123,16 @@ export interface PlanVersion {
   createdAt: IsoDateTime;
 }
 
+/** `auto` follows the phone. */
+export const THEME_CHOICES = ['auto', 'light', 'dark'] as const;
+export type ThemeChoice = (typeof THEME_CHOICES)[number];
+
 export interface Settings {
   /** R18. `null` until the first run is completed. */
   startDate: IsoDate | null;
   /** R25 */
   appLock: boolean;
+  theme: ThemeChoice;
 }
 
 /**

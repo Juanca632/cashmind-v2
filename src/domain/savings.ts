@@ -129,6 +129,26 @@ export function cycleSavings(
   return { goalCents, savedCents, pendingCents: pendingSavings(goalCents, savedCents, done), done };
 }
 
+/** R11: how much of the goal is saved, from 0 to 1, for its bar. */
+export function savedShare({ savedCents, goalCents }: CycleSavings): number {
+  return goalCents === 0 ? 0 : Math.min(1, savedCents / goalCents);
+}
+
+/**
+ * How much the money of a pocket has changed in the current cycle; 0 before the first salary. Its
+ * opening balance is not a change: that money was already there (R18).
+ */
+export function pocketChange(
+  pocketId: number,
+  movements: readonly Movement[],
+  cycles: readonly Cycle[],
+): number {
+  const cycle = currentCycle(cycles);
+  if (!cycle) return 0;
+  const changes = movements.filter(({ kind }) => kind !== 'opening');
+  return pocketBalance(changes, pocketId, cycle.startDate);
+}
+
 /**
  * R26: the pockets that can pay an expense: the open ones for savings, and the one that already
  * pays it (`currentId`), even if it is closed.
@@ -187,6 +207,77 @@ export function moveDraft(
     fixedPaymentId: null,
     budgetId: null,
   };
+}
+
+/** Everything saved now: what the form needs to say what a move will do. */
+export interface MoneyNow {
+  movements: readonly Movement[];
+  pockets: readonly Pocket[];
+  cycles: readonly Cycle[];
+  startDate: IsoDate;
+}
+
+export interface MoveResult {
+  freeCents: number;
+  pocketCents: number;
+  /** R11: this move fits, and is the one that reaches the goal of the cycle. */
+  reachesGoal: boolean;
+}
+
+/** R11: what there will be after a new move. A place ends below 0 when the move does not fit. */
+export function moveResult(
+  pocketId: number,
+  draft: MovementDraft,
+  { movements, pockets, cycles, startDate }: MoneyNow,
+): MoveResult {
+  const after = [...movements, asMovement(draft)];
+  const pending = (list: readonly Movement[]) =>
+    cycleSavings(cycles, list, pockets)?.pendingCents ?? 0;
+  const freeCents = freeBalance(after, startDate);
+  return {
+    freeCents,
+    pocketCents: pocketBalance(after, pocketId, startDate),
+    reachesGoal: freeCents >= 0 && pending(movements) > 0 && pending(after) === 0,
+  };
+}
+
+export interface QuickMove {
+  /** `goal`: what is left to save this cycle. `all`: everything in the pocket. */
+  type: 'goal' | 'all' | 'round';
+  amountCents: number;
+}
+
+const ROUND_CENTS = [5000, 10000];
+
+/** The amounts offered with one tap for a move dated today: only those that fit. */
+export function quickMoves(
+  pocketId: number,
+  direction: MoveDirection,
+  today: IsoDate,
+  now: MoneyNow,
+): QuickMove[] {
+  const { movements, startDate } = now;
+  const after = (amountCents: number) =>
+    moveResult(
+      pocketId,
+      moveDraft(pocketId, direction, { amountCents, date: today, note: null }),
+      now,
+    );
+  const first: QuickMove =
+    direction === 'in'
+      ? {
+          type: 'goal',
+          amountCents: cycleSavings(now.cycles, movements, now.pockets)?.pendingCents ?? 0,
+        }
+      : { type: 'all', amountCents: pocketBalance(movements, pocketId, startDate) };
+  const available = held(movements, direction === 'in' ? null : pocketId, startDate);
+  // After taking out more than I moved in, what is pending does not reach the goal (R11).
+  const useful = first.type === 'all' || after(first.amountCents).reachesGoal;
+  const round = ROUND_CENTS.filter((cents) => !useful || cents !== first.amountCents);
+  return [
+    ...(useful ? [first] : []),
+    ...round.map((amountCents): QuickMove => ({ type: 'round', amountCents })),
+  ].filter(({ amountCents }) => amountCents > 0 && amountCents <= available);
 }
 
 /** R10: the move, dated today and without a note, that empties a pocket; `null` if it holds 0. */

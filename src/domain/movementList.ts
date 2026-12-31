@@ -57,6 +57,24 @@ export function rowDate(row: ListRow): IsoDate {
   return sortKey(row).date;
 }
 
+/** The rows of one day, in the order they came. */
+export interface DayRows {
+  date: IsoDate;
+  rows: ListRow[];
+}
+
+/** The rows of `movementRows`, one group per day. */
+export function rowsByDay(rows: readonly ListRow[]): DayRows[] {
+  const days: DayRows[] = [];
+  for (const row of rows) {
+    const date = rowDate(row);
+    const last = days.at(-1);
+    if (last?.date === date) last.rows.push(row);
+    else days.push({ date, rows: [row] });
+  }
+  return days;
+}
+
 function sortKey(row: ListRow): { date: IsoDate; group: number; id: number } {
   switch (row.type) {
     case 'payment':

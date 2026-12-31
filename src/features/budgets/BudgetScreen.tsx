@@ -1,23 +1,25 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
 import type { Db } from '@/data/db';
 import { useDb } from '@/data/useDb';
 import { formatEuros } from '@/domain/money';
+import { dueStatus } from '@/domain/upcoming';
+import type { IsoDate } from '@/domain/types';
 
-import { colors } from '../colors';
 import { useLoaded } from '../cycle/useLoaded';
-import { confirm } from '../shared/confirm';
-import {
-  DestructiveButton,
-  FormScreen,
-  PrimaryButton,
-  SecondaryButton,
-} from '../shared/formControls';
+import { MissingScreen } from '../shared/Missing';
+import { DestructiveButton, PrimaryButton } from '../shared/formControls';
 import { SummaryCard } from '../shared/SummaryCard';
-import { formatDate } from '../shared/today';
+import { formatDate, today } from '../shared/today';
 import { useFormAction } from '../shared/useFormAction';
+import { AppText } from '../ui/AppText';
+import { Card } from '../ui/Card';
+import { confirm } from '../ui/Dialog';
+import { haptics } from '../ui/haptics';
+import { Row } from '../ui/Row';
+import { ScrollScreen } from '../ui/Screen';
+import { showToast } from '../ui/Toast';
 import { cancelBudget, loadBudget, type BudgetData } from './budgetUseCases';
 
 interface Props {
@@ -31,8 +33,19 @@ export function BudgetScreen({ id, onCancelled }: Props) {
   const { data } = useLoaded(load);
 
   if (!data) return null;
-  if (!data.found) return <Text style={styles.missing}>This budget is not open.</Text>;
+  if (!data.found) {
+    return <MissingScreen title="This budget is not open." detail="It was paid or cancelled." />;
+  }
   return <Budget data={data.found} onCancelled={onCancelled} />;
+}
+
+/** "For 10 Jan 2027, in 11 days" */
+function dueText(dueDate: IsoDate | null): string {
+  if (!dueDate) return 'No date';
+  const { status, days } = dueStatus(dueDate, today());
+  if (status === 'overdue') return `Overdue: it was for ${formatDate(dueDate)}`;
+  const when = status === 'today' ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  return `For ${formatDate(dueDate)}, ${when}`;
 }
 
 function Budget({ data, onCancelled }: { data: BudgetData; onCancelled: () => void }) {
@@ -42,44 +55,51 @@ function Budget({ data, onCancelled }: { data: BudgetData; onCancelled: () => vo
   const params = { id: String(budget.id) };
 
   async function cancel(): Promise<boolean> {
+    const held = formatEuros(amountCents);
     const accepted = await confirm({
       title: `Cancel ${budget.name}?`,
-      message: `${formatEuros(amountCents)} go back to your free balance.`,
+      message: `${held} go back to your free balance.`,
       action: 'Cancel budget',
       dismiss: 'Keep it',
       destructive: true,
     });
     if (!accepted) return false;
     await cancelBudget(db, budget.id);
+    haptics.deleted();
+    showToast(`${budget.name} is cancelled. ${held} are back in your free balance.`);
     return true;
   }
 
   return (
-    <FormScreen>
+    <ScrollScreen>
+      <Stack.Screen options={{ title: budget.name }} />
       <SummaryCard
-        title={budget.name}
+        icon="gift"
+        tint="budget"
+        title="Set aside"
         amountCents={amountCents}
-        detail={
-          budget.dueDate
-            ? `For ${formatDate(budget.dueDate)}. Set aside until you pay it or cancel it`
-            : 'Set aside until you pay it or cancel it'
-        }
+        detail={dueText(budget.dueDate)}
       />
       <PrimaryButton
         title="Pay"
         disabled={busy}
         onPress={() => router.navigate({ pathname: '/budgets/[id]/pay', params })}
       />
-      <SecondaryButton
-        title="Edit"
-        disabled={busy}
-        onPress={() => router.navigate({ pathname: '/budgets/[id]/edit', params })}
-      />
+      <AppText color="textMuted">
+        This money is set aside until you pay the budget or cancel it, so it is already out of what
+        you can spend. If you pay less, the rest goes back to your free balance.
+      </AppText>
+      <Card rows>
+        <Row
+          icon="edit"
+          tint="budget"
+          title="Edit name, amount or date"
+          onPress={
+            busy ? undefined : () => router.navigate({ pathname: '/budgets/[id]/edit', params })
+          }
+        />
+      </Card>
       <DestructiveButton title="Cancel budget" disabled={busy} onPress={() => run(cancel)} />
-    </FormScreen>
+    </ScrollScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  missing: { padding: 24, fontSize: 16, color: colors.text },
-});

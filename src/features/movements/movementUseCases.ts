@@ -23,7 +23,7 @@ import { inTransaction } from '@/data/transaction';
 import { openCycle, recalculateGoal } from '@/domain/cycles';
 import { EARLIEST_DATE } from '@/domain/dates';
 import { isReserve } from '@/domain/fixedPayments';
-import { movementRows, type ListRow } from '@/domain/movementList';
+import { movementRows, rowsByDay, type DayRows, type ListRow } from '@/domain/movementList';
 import {
   balanceEffect,
   isInPreviousCycle,
@@ -160,6 +160,19 @@ export async function loadMovements(db: Db): Promise<RowsData> {
     names: new Map((await listFixedExpenses(db)).map(({ id, name }) => [id, name])),
     pockets: new Map((await listPockets(db)).map((pocket) => [pocket.id, pocket])),
   };
+}
+
+export interface MovementDays extends RowsData {
+  /** The same rows, by day. */
+  days: DayRows[];
+  /** The day of the phone when they were read. */
+  today: IsoDate;
+}
+
+/** Every movement, by day, for the full list. */
+export async function loadMovementDays(db: Db): Promise<MovementDays> {
+  const data = await loadMovements(db);
+  return { ...data, days: rowsByDay(data.rows), today: today() };
 }
 
 /**

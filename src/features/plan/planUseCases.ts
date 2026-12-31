@@ -33,7 +33,13 @@ import {
   paidDates,
 } from '@/domain/fixedPayments';
 import { currentCycle } from '@/domain/movementRules';
-import { lastSalary, parsePercent, validateFixedCost } from '@/domain/planRules';
+import {
+  lastSalary,
+  parsePercent,
+  planSplit,
+  validateFixedCost,
+  type PlanSplit,
+} from '@/domain/planRules';
 import type { FixedExpense, IsoDate } from '@/domain/types';
 
 import { payDueInTransaction, settle } from '../cycle/cycleUseCases';
@@ -49,6 +55,8 @@ export interface Plan {
   savingsPercent: number | null;
   /** R23. `null` without a recorded salary. */
   check: PlanCheck | null;
+  /** Where my last salary goes with this plan. `null` without a recorded salary. */
+  split: PlanSplit | null;
   /** R24. `true` without a recorded salary: there is nothing to warn about. */
   salaryCoversFixedCosts: boolean;
   /** R19: the goal that a new % does not change. `null` without a current cycle. */
@@ -74,6 +82,7 @@ export async function loadPlan(db: Db): Promise<Plan> {
     savingsPercent,
     // Without a plan, a salary opens its cycle with 0 %.
     check: checkPlan(salaryCents, totalCents, savingsPercent ?? 0),
+    split: planSplit(salaryCents, totalCents, savingsPercent ?? 0),
     salaryCoversFixedCosts: salaryCents === null || salaryCoversFixedCosts(salaryCents, totalCents),
     currentGoalCents: currentCycle(await listCycles(db))?.goalCents ?? null,
     setAsideCents: pocketBalance(movements, (await getFixedPocket(db)).id, startDate),

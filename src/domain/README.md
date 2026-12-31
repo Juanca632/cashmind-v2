@@ -22,7 +22,7 @@ See [docs/architecture.md](../../docs/architecture.md).
 | `movementRules.ts` | What can be saved, the effect of a correction, the current cycle                         | R12, R18, R22, R27, R28, D3                  |
 | `fixedPayments.ts` | When fixed costs are due and where each payment takes its money from                     | R5, R17, D2, D3                              |
 | `movementList.ts`  | The rows of the list: payments and money set aside, grouped                              | R4, D3                                       |
-| `savings.ts`       | Savings pockets: limits of a change, totals, what is still to save, names                | R10, R11, R26, R27, D3                       |
+| `savings.ts`       | Savings pockets: limits of a change, what a move will do, totals, still to save, names   | R10, R11, R26, R27, D3                       |
 | `budgets.ts`       | Budgets: the most each one can hold, how its payment is split, what a correction changes | R16, R27, D1, D3                             |
 | `upcoming.ts`      | The payments of the next 14 days: fixed costs and budgets with a date                    | R16, R17, R29                                |
 | `home.ts`          | The first screen: its three numbers, its warnings, the pace and the rows of the cycle    | R1, R2, R6, R8, R11, R15, R20, R24           |

@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
 import { useDb } from '@/data/useDb';
 import type { FixedExpense } from '@/domain/types';
 
-import { colors } from '../colors';
+import { MissingSheet } from '../shared/Missing';
 import { FixedCostForm } from './FixedCostForm';
 import { findFixedCost } from './planUseCases';
 
@@ -32,10 +31,13 @@ export function EditFixedCostScreen({ id, onDone }: Props) {
 
   if (error) throw error;
   if (fixedCost === 'loading') return null;
-  if (!fixedCost) return <Text style={styles.missing}>This fixed cost no longer exists.</Text>;
+  if (!fixedCost) {
+    return (
+      <MissingSheet
+        title="This fixed cost no longer exists."
+        detail="It is not in your plan now. You can add it again there."
+      />
+    );
+  }
   return <FixedCostForm fixedCost={fixedCost} onDone={onDone} />;
 }
-
-const styles = StyleSheet.create({
-  missing: { padding: 24, fontSize: 16, color: colors.text },
-});

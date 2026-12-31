@@ -348,11 +348,15 @@ describe('plan versions', () => {
 
 describe('settings', () => {
   it('starts empty and saves the start date and the app lock', async () => {
-    expect(await getSettings(db)).toEqual({ startDate: null, appLock: false });
+    expect(await getSettings(db)).toEqual({ startDate: null, appLock: false, theme: 'auto' });
 
-    await updateSettings(db, { startDate: '2026-12-04', appLock: true });
+    await updateSettings(db, { startDate: '2026-12-04', appLock: true, theme: 'dark' });
 
-    expect(await getSettings(db)).toEqual({ startDate: '2026-12-04', appLock: true });
+    expect(await getSettings(db)).toEqual({
+      startDate: '2026-12-04',
+      appLock: true,
+      theme: 'dark',
+    });
   });
 });
 

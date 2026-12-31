@@ -1,27 +1,18 @@
 /**
  * Automatic payments end to end: the real routes and real SQLite. Only the native pieces are
- * replaced: the database connection, the date dialog, Android's alert and the app state.
+ * replaced: the database connection, the date dialog and the app state.
  */
-import { act, fireEvent, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { renderRouter } from 'expo-router/testing-library';
-import { Alert, AppState, type AlertButton, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 
-import RootLayout from '@/app/_layout';
-import Index from '@/app/index';
-import EditMovement from '@/app/movements/[id]';
-import AllMovements from '@/app/movements/index';
-import NewMovement from '@/app/movements/new';
-import EditPayment from '@/app/movements/payment/[id]';
-import EditFixedCost from '@/app/plan/fixed/[id]';
-import NewFixedCost from '@/app/plan/fixed/new';
-import PlanRoute from '@/app/plan/index';
 import type { Db } from '@/data/db';
 import { insertFixedExpense, listFixedExpenses } from '@/data/fixedExpenses';
 import { listFixedPayments } from '@/data/fixedPayments';
 import { addDays } from '@/domain/dates';
 
 import { recordMovement } from '../movements/movementUseCases';
+import { answer, openApp, press, type } from '../shared/testApp';
 import { formatDate, today, toLocalDate } from '../shared/today';
 import { payDueFixedCosts } from './cycleUseCases';
 import { createStartedDb } from '../cycle/testing';
@@ -39,7 +30,6 @@ jest.mock('@expo/ui/community/datetime-picker', () => ({
   },
 }));
 
-const alert = jest.spyOn(Alert, 'alert');
 let changeAppState: (state: AppStateStatus) => void;
 const removeListener = jest.fn();
 jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
@@ -51,33 +41,17 @@ beforeEach(async () => {
   // Back to the real date: some tests move it. `renderRouter` fakes the timers anyway.
   jest.useFakeTimers();
   mockDb = await createStartedDb();
-  alert.mockReset();
   removeListener.mockReset();
 });
 
-const open = (initialUrl = '/') =>
-  renderRouter(
-    {
-      _layout: RootLayout,
-      index: Index,
-      'movements/index': AllMovements,
-      'movements/new': NewMovement,
-      'movements/[id]': EditMovement,
-      'movements/payment/[id]': EditPayment,
-      'plan/index': PlanRoute,
-      'plan/fixed/new': NewFixedCost,
-      'plan/fixed/[id]': EditFixedCost,
-    },
-    { initialUrl },
-  );
-const press = (name: string | RegExp, role = 'button') =>
-  fireEvent.press(screen.getByRole(role as 'button', { name }));
-const type = (label: string, text: string) =>
-  fireEvent.changeText(screen.getByLabelText(label), text);
-async function answer(text: string) {
-  const buttons = alert.mock.calls.at(-1)![2] as AlertButton[];
-  await act(async () => buttons.find((b) => b.text === text)!.onPress!());
-}
+const open = (initialUrl = '/') => openApp(initialUrl);
+
+/** Checks the question that is open. */
+const asked = async (title: string | RegExp, message: string | RegExp) => {
+  const box = within(await screen.findByTestId('dialog'));
+  expect(box.getByRole('header', { name: title })).toBeTruthy();
+  expect(box.getByText(message)).toBeTruthy();
+};
 
 /** `days` from today; negative in the past. */
 const inDays = (days: number) => addDays(today(), days);
@@ -108,7 +82,7 @@ describe('paying automatically', () => {
     await seedSalary(200000);
     await open();
 
-    expect(await screen.findByText('Balance 1,300 €')).toBeTruthy();
+    expect(await screen.findByLabelText('Balance 1,300 €')).toBeTruthy();
     expect(screen.getByText('Rent')).toBeTruthy();
     expect(screen.getByText('Fixed cost · Housing')).toBeTruthy();
     expect(screen.getByText('−700 €')).toBeTruthy();
@@ -121,12 +95,12 @@ describe('paying automatically', () => {
   it('coming back on another day pays and refreshes the list, once', async () => {
     await seedRent(inDays(2));
     await open();
-    await screen.findByText('0 €');
+    await screen.findByLabelText('Balance 0 €');
 
     await act(async () => changeAppState('background'));
     jest.setSystemTime(toLocalDate(inDays(2)));
     await act(async () => changeAppState('active'));
-    expect(await screen.findByText('Rent')).toBeTruthy();
+    expect(await screen.findByText('Fixed cost · Housing')).toBeTruthy();
 
     await act(async () => changeAppState('active'));
     expect(await listFixedPayments(mockDb)).toHaveLength(1);
@@ -135,11 +109,11 @@ describe('paying automatically', () => {
   it('pays at midnight if the app stays open', async () => {
     await seedRent(inDays(1));
     await open();
-    await screen.findByText('0 €');
+    await screen.findByLabelText('Balance 0 €');
 
     await act(async () => jest.advanceTimersByTime(24 * 60 * 60 * 1000));
 
-    expect(await screen.findByText('Rent')).toBeTruthy();
+    expect(await screen.findByText('Fixed cost · Housing')).toBeTruthy();
   });
 
   it('F7: a new day refreshes the first screen, also without anything to pay', async () => {
@@ -168,7 +142,7 @@ describe('paying automatically', () => {
   it('keeps what I am typing when payments are recorded', async () => {
     await seedRent(inDays(1));
     await open();
-    await screen.findByText('0 €');
+    await screen.findByLabelText('Balance 0 €');
     await press('Add movement');
     await type('Amount', '12.50');
     jest.setSystemTime(toLocalDate(inDays(1)));
@@ -179,7 +153,8 @@ describe('paying automatically', () => {
 
     // And the list behind the form is up to date.
     await act(async () => router.back());
-    expect(await screen.findByText('Rent')).toBeTruthy();
+    await answer('Leave');
+    expect(await screen.findByText('Fixed cost · Housing')).toBeTruthy();
   });
 
   it('if it fails, says so, still opens, and tries again later', async () => {
@@ -188,12 +163,13 @@ describe('paying automatically', () => {
     mockDb.withTransactionAsync = () => Promise.reject(new Error('off'));
     await open();
 
-    expect(await screen.findByText('0 €')).toBeTruthy();
-    expect(alert.mock.calls[0][0]).toBe('Your fixed costs could not be updated');
+    expect(await screen.findByLabelText('Balance 0 €')).toBeTruthy();
+    await asked('Your fixed costs could not be updated', /Nothing was changed/);
+    await answer('OK');
 
     mockDb.withTransactionAsync = transaction;
     await act(async () => changeAppState('active'));
-    expect(await screen.findByText('Rent')).toBeTruthy();
+    expect(await screen.findByText('Fixed cost · Housing')).toBeTruthy();
   });
 });
 
@@ -214,11 +190,12 @@ describe('correcting a payment', () => {
     await type('Note', 'Water included');
     await press('Save');
 
-    expect(await screen.findByText('Balance 1,288 €')).toBeTruthy();
+    expect(await screen.findByLabelText('Balance 1,288 €')).toBeTruthy();
     expect(screen.getByText('−712 €')).toBeTruthy();
     expect(screen.getByText('Water included')).toBeTruthy();
     expect((await listFixedExpenses(mockDb))[0].amountCents).toBe(70000);
-    expect(alert).not.toHaveBeenCalled();
+    expect(screen.getByText('Rent payment saved: 712 €.')).toBeTruthy();
+    expect(screen.queryByTestId('dialog')).toBeNull();
   });
 
   it('says what is wrong and saves nothing', async () => {
@@ -232,18 +209,18 @@ describe('correcting a payment', () => {
 
   it('is deleted only after confirming', async () => {
     await openPayment();
-    await press('Delete');
-    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-    expect(alert.mock.calls[0][1]).toBe(
+    await press('Delete payment');
+    await asked(
+      `Delete the Rent payment of ${formatDate(inDays(-1))}?`,
       'This change modifies your current balance by +700 €. The app will not record it again. This cannot be undone.',
     );
     await answer('Cancel');
     expect((await listFixedPayments(mockDb))[0].amountCents).toBe(70000);
 
-    await press('Delete');
-    await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
-    await answer('Delete');
-    expect(await screen.findByText('Balance 2,000 €')).toBeTruthy();
+    await press('Delete payment');
+    await answer('Delete payment');
+    expect(await screen.findByText('Rent payment deleted.')).toBeTruthy();
+    expect(await screen.findByLabelText('Balance 2,000 €')).toBeTruthy();
     expect(screen.queryByText('Rent')).toBeNull();
   });
 
@@ -258,17 +235,20 @@ describe('correcting a payment', () => {
     await type('Amount', '650');
     await press('Save');
 
-    await waitFor(() => expect(alert).toHaveBeenCalled());
-    expect(alert.mock.calls[0][1]).toBe(
+    await asked(
+      'Change a previous cycle?',
       'This change modifies your current balance by +50 €. Continue?',
     );
     await answer('Continue');
     expect(await screen.findByText('−650 €')).toBeTruthy();
   });
 
-  it('a deleted one cannot be opened', async () => {
+  it('one that does not exist cannot be opened, and there is a way out', async () => {
     await open('/movements/payment/99');
     expect(await screen.findByText('This payment no longer exists.')).toBeTruthy();
+    await press('Go back');
+    await waitFor(() => expect(screen.queryByText(/no longer exists/)).toBeNull());
+    expect(screen.getByRole('tab', { name: 'Home' })).toBeTruthy();
   });
 });
 
@@ -282,13 +262,13 @@ describe('the salary and the plan', () => {
     await press('Save');
 
     expect(await screen.findByText('Set aside for fixed costs')).toBeTruthy();
-    expect(alert.mock.calls[0][0]).toBe('Your salary does not cover your fixed costs');
+    await asked('Your salary does not cover your fixed costs', /saved/);
   });
 
   it('FR-016: a date in the past asks first; the plan shows what is set aside', async () => {
     await seedSalary();
     await open('/plan');
-    expect(await screen.findByText('Set aside now: 0 €')).toBeTruthy();
+    expect(await screen.findByLabelText('Set aside now: 0 €')).toBeTruthy();
     await press('Add fixed cost');
     await type('Name', 'Rent');
     await type('Amount', '700');
@@ -297,8 +277,8 @@ describe('the salary and the plan', () => {
     await press('Housing', 'radio');
     await press('Save');
 
-    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-    expect(alert.mock.calls[0][1]).toBe(
+    await asked(
+      'Record past payments?',
       'The next payment is already due. This records 1 payment: 700 € in total.',
     );
     await answer('Cancel');
@@ -306,9 +286,25 @@ describe('the salary and the plan', () => {
 
     await act(async () => mockPicker!.onValueChange({}, toLocalDate(inDays(5))));
     await press('Save');
-    expect(await screen.findByText('Set aside now: 700 €')).toBeTruthy();
-    expect(alert).toHaveBeenCalledTimes(1);
+    expect(await screen.findByLabelText('Set aside now: 700 €')).toBeTruthy();
+    expect(screen.queryByTestId('dialog')).toBeNull();
   });
+});
+
+it('FR-016: after I accept, says how many past payments were recorded', async () => {
+  await seedSalary();
+  await open('/plan/fixed/new');
+  await type('Name', 'Rent');
+  await type('Amount', '700');
+  await press(/^Next payment/);
+  await act(async () => mockPicker!.onValueChange({}, toLocalDate(inDays(0))));
+  await press('Housing', 'radio');
+  await press('Save');
+  await answer('Save');
+
+  const text = 'Rent added to your plan, with 1 payment: 700 € in total.';
+  expect(await screen.findByText(text)).toBeTruthy();
+  expect(await listFixedPayments(mockDb)).toHaveLength(1);
 });
 
 describe('typing numbers', () => {

@@ -5,6 +5,10 @@ import {
   cycleSavings,
   freeEffect,
   moveDraft,
+  moveResult,
+  pocketChange,
+  quickMoves,
+  savedShare,
   savingsSummary,
   type Change,
   payingPockets,
@@ -976,4 +980,95 @@ it('R26: an expense can be paid from the open savings pockets, and from the one 
   expect(ids(null)).toEqual([2]);
   expect(ids(3)).toEqual([2, 3]);
   expect(ids(1)).toEqual([2]);
+});
+
+describe('R11: what a move will do', () => {
+  const now = (movements: Movement[], fields: Partial<Cycle> = {}) => ({
+    movements,
+    pockets: POCKETS,
+    cycles: [cycle(fields)],
+    startDate: START,
+  });
+  const move = (direction: 'in' | 'out', amountCents: number, date = DAY) =>
+    moveDraft(LIVRET, direction, { amountCents, date, note: null });
+
+  it('R11: I move 250 € to Livret A → free 850 €, Livret A 250 €, and the goal is not reached', () => {
+    expect(moveResult(LIVRET, move('in', 25000), now(afterSalary()))).toEqual({
+      freeCents: 85000,
+      pocketCents: 25000,
+      reachesGoal: false,
+    });
+  });
+
+  it('only the move that ends what is pending reaches the goal', () => {
+    const saved = [...afterSalary(), transfer(25000, null, LIVRET)];
+    const reaches = (amountCents: number, list = saved, fields = {}, date = DAY) =>
+      moveResult(LIVRET, move('in', amountCents, date), now(list, fields)).reachesGoal;
+    expect(reaches(14999)).toBe(false);
+    expect(reaches(15000)).toBe(true);
+    expect(reaches(15000, saved, {}, START)).toBe(false);
+    expect(reaches(15000, saved, { savingsDone: true })).toBe(false);
+    expect(reaches(1000, [...saved, transfer(15000, null, LIVRET)])).toBe(false);
+  });
+
+  it('a move that does not fit ends below 0', () => {
+    const list = [...afterSalary(), opening(10000, LIVRET)];
+    expect(moveResult(LIVRET, move('out', 15000), now(list)).pocketCents).toBe(-5000);
+    expect(moveResult(LIVRET, move('in', 120000), now(list))).toMatchObject({
+      freeCents: -10000,
+      reachesGoal: false,
+    });
+  });
+
+  it('moving in offers what is left to save and round amounts, only if they fit', () => {
+    const list = [...afterSalary(), transfer(25000, null, LIVRET)];
+    const round = [
+      { type: 'round', amountCents: 5000 },
+      { type: 'round', amountCents: 10000 },
+    ];
+    expect(quickMoves(LIVRET, 'in', TODAY, now(list))).toEqual([
+      { type: 'goal', amountCents: 15000 },
+      ...round,
+    ]);
+    // 60 € free.
+    expect(quickMoves(LIVRET, 'in', TODAY, now([...list, expense(79000)]))).toEqual([round[0]]);
+    expect(quickMoves(LIVRET, 'in', TODAY, now(list, { savingsDone: true }))).toEqual(round);
+    expect(quickMoves(LIVRET, 'in', TODAY, { ...now([]), cycles: [] })).toEqual([]);
+  });
+
+  it('does not offer as "what is left" an amount that would not reach the goal', () => {
+    const list = [...afterSalary(), opening(50000, LIVRET), transfer(10000, LIVRET, null)];
+    expect(quickMoves(LIVRET, 'in', TODAY, now(list)).map(({ type }) => type)).toEqual([
+      'round',
+      'round',
+    ]);
+  });
+
+  it('taking out offers everything in the pocket, once', () => {
+    const list = [...afterSalary(), opening(10000, LIVRET)];
+    expect(quickMoves(LIVRET, 'out', TODAY, now(list))).toEqual([
+      { type: 'all', amountCents: 10000 },
+      { type: 'round', amountCents: 5000 },
+    ]);
+    expect(quickMoves(TRAVEL, 'out', TODAY, now(list))).toEqual([]);
+  });
+
+  it('the bar of the goal is never longer than the goal', () => {
+    const share = (savedCents: number, goalCents = 40000) =>
+      savedShare({ savedCents, goalCents, pendingCents: 0, done: false });
+    expect([share(0), share(10000), share(50000), share(0, 0)]).toEqual([0, 0.25, 1, 0]);
+  });
+
+  it('the change of a pocket counts this cycle, without its opening balance', () => {
+    const list = [
+      ...afterSalary(),
+      opening(80000, TRAVEL, SALARY_DAY),
+      transfer(5000, null, TRAVEL, START),
+      transfer(20000, null, TRAVEL),
+      expense(6000, TRAVEL),
+      transfer(1000, null, LIVRET),
+    ];
+    expect(pocketChange(TRAVEL, list, [cycle()])).toBe(14000);
+    expect(pocketChange(TRAVEL, list, [])).toBe(0);
+  });
 });

@@ -1,11 +1,10 @@
 /** Load what a budget form needs and open it. */
 import { useCallback } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
 import type { Db } from '@/data/db';
 
-import { colors } from '../colors';
 import { useLoaded } from '../cycle/useLoaded';
+import { MissingSheet } from '../shared/Missing';
 import { BudgetForm } from './BudgetForm';
 import { BudgetPaymentForm } from './BudgetPaymentForm';
 import { loadBudget, loadBudgetPayment, loadFreeBalance } from './budgetUseCases';
@@ -31,14 +30,14 @@ function useBudget(id: number) {
 export function EditBudgetScreen({ id, onDone }: Props) {
   const data = useBudget(id);
   if (!data) return null;
-  if (!data.found) return <Missing text="This budget is not open." />;
+  if (!data.found) return <NotOpen />;
   return <BudgetForm data={data.found} freeCents={data.freeCents} onDone={onDone} />;
 }
 
 export function PayBudgetScreen({ id, onDone }: Props) {
   const data = useBudget(id);
   if (!data) return null;
-  if (!data.found) return <Missing text="This budget is not open." />;
+  if (!data.found) return <NotOpen />;
   const { budget, amountCents } = data.found;
   return <BudgetPaymentForm budget={budget} setAsideCents={amountCents} onDone={onDone} />;
 }
@@ -47,14 +46,11 @@ export function EditBudgetPaymentScreen({ id, onDone }: Props) {
   const load = useCallback(async (db: Db) => ({ found: await loadBudgetPayment(db, id) }), [id]);
   const { data } = useLoaded(load);
   if (!data) return null;
-  if (!data.found) return <Missing text="This payment no longer exists." />;
+  if (!data.found)
+    return <MissingSheet title="This payment no longer exists." detail="It was deleted." />;
   return <BudgetPaymentForm {...data.found} onDone={onDone} />;
 }
 
-function Missing({ text }: { text: string }) {
-  return <Text style={styles.missing}>{text}</Text>;
-}
-
-const styles = StyleSheet.create({
-  missing: { padding: 24, fontSize: 16, color: colors.text },
-});
+const NotOpen = () => (
+  <MissingSheet title="This budget is not open." detail="It was paid or cancelled." />
+);

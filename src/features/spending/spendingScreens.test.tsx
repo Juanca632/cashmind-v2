@@ -3,16 +3,9 @@
  * replaced. The example of the spec: salary of 4 Dec, rent 700 € paid on 5 Dec, groceries 120 €,
  * dinner 60 € with a refund of 30 €, and a train of 450 € paid from the pocket "Travel".
  */
-import { act, fireEvent, screen } from '@testing-library/react-native';
-import { router } from 'expo-router';
-import { renderRouter } from 'expo-router/testing-library';
+import { screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import RootLayout from '@/app/_layout';
-import Index from '@/app/index';
-import EditMovement from '@/app/movements/[id]';
-import NewMovement from '@/app/movements/new';
-import Spending from '@/app/spending';
 import type { Db } from '@/data/db';
 import { insertFixedExpense } from '@/data/fixedExpenses';
 import { listPockets } from '@/data/pockets';
@@ -21,6 +14,7 @@ import type { Category } from '@/domain/types';
 import { createStartedDb, setToday } from '../cycle/testing';
 import { recordMovement, type NewMovement as Input } from '../movements/movementUseCases';
 import { createPocket, recordMove } from '../savings/savingsUseCases';
+import { openApp, press, type } from '../shared/testApp';
 
 let mockDb: Db;
 jest.mock('@/data/useDb', () => ({ useDb: () => mockDb }));
@@ -64,39 +58,31 @@ async function seedExample() {
   await record('expense', 45000, 'transport', { fromPocketId: travel });
 }
 
-const open = (initialUrl = '/spending') =>
-  renderRouter(
-    {
-      _layout: RootLayout,
-      index: Index,
-      spending: Spending,
-      'movements/new': NewMovement,
-      'movements/[id]': EditMovement,
-    },
-    { initialUrl },
-  );
+const open = () => openApp('/movements?view=categories');
 
-const press = async (name: string | RegExp, role = 'button') =>
-  fireEvent.press(await screen.findByRole(role as 'button', { name }));
-
-/** Every amount with its name before it, from top to bottom. */
+/** The name and the amount of every category, from top to bottom. */
 async function shown() {
   await screen.findByText(/^Spent since/);
-  return screen.getAllByText(/€$|^[A-Z][a-z ]+$/).map(({ props }) => props.children as string);
+  return screen.getAllByTestId(/^category-/).flatMap((row) =>
+    within(row)
+      .getAllByText(/./)
+      .map(({ props }) => props.children as string),
+  );
 }
 const barWidth = (category: Category) =>
   StyleSheet.flatten(screen.getByTestId(`bar-${category}`).props.style).width;
 
 describe('spending by category', () => {
-  it('US1, R14, R22, R26: opens from the first screen, the largest first, with the total', async () => {
+  it('US1, R14, R22, R26: opens from the list, the largest first, with the total', async () => {
     await seedExample();
-    await open('/');
-    await press('Spending');
+    await openApp('/');
+    await press('Movements', 'tab');
+    await press('By category', 'radio');
 
-    expect(await screen.findByText('Spent since 4 Dec 2026, fixed costs included')).toBeTruthy();
-    const texts = await shown();
-    expect(texts.slice(texts.indexOf('1,300 €'))).toEqual([
-      '1,300 €',
+    expect(await screen.findByText('Spent since 4 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('Fixed costs and budget payments included')).toBeTruthy();
+    expect(screen.getByText('1,300 €')).toBeTruthy();
+    expect(await shown()).toEqual([
       ...['Housing', '700 €', 'Transport', '450 €', 'Groceries', '120 €', 'Eating out', '30 €'],
     ]);
   });
@@ -113,29 +99,28 @@ describe('spending by category', () => {
 
   it('FR-009: an expense recorded later changes the list', async () => {
     await seedExample();
-    await open('/');
+    await open();
     await press('Add movement');
-    await fireEvent.changeText(await screen.findByLabelText('Amount'), '400');
+    await type('Amount', '400');
     await press('Groceries', 'radio');
     await press('Save');
-    await press('Spending');
+    expect(await screen.findByText('1,700 €')).toBeTruthy();
     const texts = await shown();
     expect(texts.indexOf('520 €')).toBeGreaterThan(-1);
     expect(texts.indexOf('520 €')).toBeLessThan(texts.indexOf('450 €'));
-    expect(screen.getByText('1,700 €')).toBeTruthy();
   });
 
   it('FR-009: correcting the category of an old expense changes the list', async () => {
     await seedExample();
-    await open('/');
-    await press('Spending');
+    await open();
     expect((await shown()).slice(-2)).toEqual(['Eating out', '30 €']);
 
-    await act(async () => router.back());
+    await press('List', 'radio');
     await press(/^Expense · Eating out/);
     await press('Leisure', 'radio');
     await press('Save');
-    await press('Spending');
+    await screen.findByText(/^Expense saved/);
+    await press('By category', 'radio');
 
     // The refund stays in Eating out.
     expect((await shown()).slice(-4)).toEqual(['Leisure', '60 €', 'Eating out', '−30 €']);
@@ -189,14 +174,14 @@ describe('spending by category', () => {
     await seedExample();
     await record('salary', 200000, null, { date: '2026-12-10' });
     await open();
-    expect(await screen.findByText('Spent since 10 Dec 2026, fixed costs included')).toBeTruthy();
+    expect(await screen.findByText('Spent since 10 Dec 2026')).toBeTruthy();
     expect(screen.getByText('Nothing spent yet')).toBeTruthy();
   });
 
   it('before the first salary it counts since the start date', async () => {
     await record('expense', 1000, 'leisure', { date: '2026-11-20' });
     await open();
-    expect(await screen.findByText('Spent since 20 Nov 2026, fixed costs included')).toBeTruthy();
+    expect(await screen.findByText('Spent since 20 Nov 2026')).toBeTruthy();
     expect(screen.getByText('Leisure')).toBeTruthy();
   });
 });

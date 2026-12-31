@@ -2,7 +2,7 @@
  * The payments of the next days (R16, R17, R29). They only inform: nothing here moves money.
  * All amounts are integer cents.
  */
-import { addDays } from './dates';
+import { addDays, daysBetween } from './dates';
 import { duePayments, paidDates } from './fixedPayments';
 import type { PocketSummary } from './savings';
 import type { FixedExpense, FixedPayment, IsoDate } from './types';
@@ -32,6 +32,15 @@ export interface UpcomingInput {
   today: IsoDate;
 }
 
+/** R29: whether the date of a budget has passed, and how many days are left (below 0 if so). */
+export function dueStatus(
+  date: IsoDate,
+  today: IsoDate,
+): { status: UpcomingPayment['status']; days: number } {
+  const days = daysBetween(today, date);
+  return { status: days < 0 ? 'overdue' : days === 0 ? 'today' : 'upcoming', days };
+}
+
 /**
  * R29: what I have to pay up to `UPCOMING_DAYS` days after today, by date; on the same day, fixed
  * costs first, and then by id (the order in which I created them).
@@ -59,7 +68,7 @@ export function upcomingPayments({
   for (const { pocket, balanceCents } of [...budgets].sort((a, b) => a.pocket.id - b.pocket.id)) {
     const { id, name, dueDate: date } = pocket;
     if (date === null || date > lastDay) continue;
-    const status = date < today ? 'overdue' : date === today ? 'today' : 'upcoming';
+    const { status } = dueStatus(date, today);
     payments.push({ source: 'budget', id, name, date, amountCents: balanceCents, status });
   }
 

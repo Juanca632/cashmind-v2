@@ -1,14 +1,9 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 
 import { RenamePocketScreen } from '@/features/savings/PocketFormScreens';
+import { closeSheet } from '@/features/ui/Sheet';
 
 export default function RenamePocket() {
   const { id } = useLocalSearchParams<'/savings/[id]/edit'>();
-  /** Unlike `router.back()`, it also works when the form is the first screen. */
-  const closeForm = useCallback(
-    () => router.dismissTo({ pathname: '/savings/[id]', params: { id } }),
-    [id],
-  );
-  return <RenamePocketScreen id={Number(id)} onDone={closeForm} />;
+  return <RenamePocketScreen id={Number(id)} onDone={closeSheet} />;
 }

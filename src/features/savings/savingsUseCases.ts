@@ -21,8 +21,10 @@ import {
   closingMove,
   cycleSavings,
   moveDraft,
+  pocketChange,
   savingsSummary,
   type CycleSavings,
+  type MoneyNow,
   type MoveDirection,
   type SavingsSummary,
 } from '@/domain/savings';
@@ -41,11 +43,15 @@ export type NameProblem = NonNullable<ReturnType<typeof checkPocketName>>;
 export interface SavingsData extends SavingsSummary {
   /** R11: `null` before the first salary. */
   cycle: CycleSavings | null;
+  /** How much each open pocket has changed this cycle, by its id. */
+  changes: ReadonlyMap<number, number>;
 }
 
 export interface PocketData {
   pocket: Pocket;
   balanceCents: number;
+  /** How much it has changed this cycle. */
+  changeCents: number;
   /** Most recent first. */
   movements: Movement[];
 }
@@ -64,12 +70,25 @@ async function requireSavingsPocket(db: Db, id: number): Promise<Pocket> {
   return pocket;
 }
 
+async function loadMoney(db: Db): Promise<MoneyNow> {
+  return {
+    movements: await listMovements(db),
+    pockets: await listPockets(db),
+    cycles: await listCycles(db),
+    startDate: await balanceStart(db),
+  };
+}
+
 /** Everything the savings screen shows. */
 export async function loadSavings(db: Db): Promise<SavingsData> {
-  const [pockets, movements] = [await listPockets(db), await listMovements(db)];
+  const { pockets, movements, cycles, startDate } = await loadMoney(db);
+  const summary = savingsSummary(pockets, movements, startDate);
   return {
-    ...savingsSummary(pockets, movements, await balanceStart(db)),
-    cycle: cycleSavings(await listCycles(db), movements, pockets),
+    ...summary,
+    cycle: cycleSavings(cycles, movements, pockets),
+    changes: new Map(
+      summary.open.map(({ pocket: { id } }) => [id, pocketChange(id, movements, cycles)]),
+    ),
   };
 }
 
@@ -81,18 +100,29 @@ export async function loadPocket(db: Db, id: number): Promise<PocketData | null>
   return {
     pocket,
     balanceCents: pocketBalance(movements, id, await balanceStart(db)),
+    changeCents: pocketChange(id, movements, await listCycles(db)),
     movements: movements.filter((m) => m.fromPocketId === id || m.toPocketId === id).reverse(),
   };
 }
 
-/** What the form to move money shows: the pocket and how much is free. */
-export async function loadMoveForm(
-  db: Db,
-  id: number,
-): Promise<(PocketData & { freeCents: number }) | null> {
-  const data = await loadPocket(db, id);
-  const freeCents = freeBalance(await listMovements(db), await balanceStart(db));
-  return data && { ...data, freeCents };
+export interface MoveFormData {
+  pocket: Pocket;
+  balanceCents: number;
+  freeCents: number;
+  now: MoneyNow;
+}
+
+/** What the form to move money needs; `null` when the pocket does not exist. */
+export async function loadMoveForm(db: Db, id: number): Promise<MoveFormData | null> {
+  const pocket = await getPocket(db, id);
+  if (pocket?.type !== 'savings') return null;
+  const now = await loadMoney(db);
+  return {
+    pocket,
+    balanceCents: pocketBalance(now.movements, id, now.startDate),
+    freeCents: freeBalance(now.movements, now.startDate),
+    now,
+  };
 }
 
 /** Saves the pocket, or returns what is wrong with its name (FR-001). */

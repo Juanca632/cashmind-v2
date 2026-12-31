@@ -1,4 +1,10 @@
-import { lastSalary, parsePercent, validateFixedCost, type FixedCostFields } from './planRules';
+import {
+  lastSalary,
+  parsePercent,
+  planSplit,
+  validateFixedCost,
+  type FixedCostFields,
+} from './planRules';
 import { CATEGORIES, MOVEMENT_KINDS, type Movement, type MovementKind } from './types';
 
 // Base example of docs/business-rules.md: salary 2 000 €, savings 20 %, fixed costs 900 €
@@ -402,5 +408,52 @@ describe('validateFixedCost with a start date', () => {
 
   it('a missing date is still required', () => {
     expect(validateFixedCost({ ...rent, nextDate: null }, START)).toEqual({ nextDate: 'required' });
+  });
+});
+
+describe('planSplit', () => {
+  it('splits 2,000 € in 900 € of fixed costs, 400 € of savings and the rest', () => {
+    expect(planSplit(200000, 90000, 20)).toEqual({
+      salaryCents: 200000,
+      fixed: { amountCents: 90000, share: 0.45 },
+      savings: { amountCents: 40000, share: 0.2 },
+      free: { amountCents: 70000, share: 0.35 },
+    });
+  });
+
+  it('R24: the savings are at most what is left after the fixed costs', () => {
+    expect(planSplit(200000, 90000, 60)).toMatchObject({
+      savings: { amountCents: 110000, share: 0.55 },
+      free: { amountCents: 0, share: 0 },
+    });
+  });
+
+  it('R24: with fixed costs above the salary, they fill the bar and the rest is negative', () => {
+    expect(planSplit(80000, 90000, 20)).toEqual({
+      salaryCents: 80000,
+      fixed: { amountCents: 90000, share: 1 },
+      savings: { amountCents: 0, share: 0 },
+      free: { amountCents: -10000, share: 0 },
+    });
+  });
+
+  it.each([null, 0])('there is nothing to split with a salary of %j', (salaryCents) => {
+    expect(planSplit(salaryCents, 90000, 20)).toBeNull();
+  });
+
+  it('is always whole cents that add up to the salary, and shares that add up to 1', () => {
+    const random = mulberry32(7);
+    for (let i = 0; i < 300; i++) {
+      const salaryCents = randomInt(random, 1, 300000);
+      const split = planSplit(
+        salaryCents,
+        randomInt(random, 0, 300000),
+        randomInt(random, 0, 100),
+      )!;
+      const parts = [split.fixed, split.savings, split.free];
+      expect(parts.every((part) => Number.isSafeInteger(part.amountCents))).toBe(true);
+      expect(parts.reduce((sum, part) => sum + part.amountCents, 0)).toBe(salaryCents);
+      expect(parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(1);
+    }
   });
 });
